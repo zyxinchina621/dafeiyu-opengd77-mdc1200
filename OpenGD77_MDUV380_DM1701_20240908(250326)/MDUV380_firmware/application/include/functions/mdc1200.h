@@ -8,6 +8,8 @@
 #ifndef INCLUDE_FUNCTIONS_MDC1200_H_
 #define INCLUDE_FUNCTIONS_MDC1200_H_
 
+#include <stdint.h>
+
 #if !defined(PLATFORM_GD77S)
 
 #define MDC1200_FEC_K   7        // R=1/2 K=7 convolutional coder
