@@ -1059,7 +1059,15 @@ void applicationMainTask(void)
 						// changed since last above calls
 						if (menuSystemGetCurrentMenuNumber() != UI_MESSAGE_BOX)
 						{
-							if (currentChannelData->txFreq != 0)
+							if ((menuSystemGetCurrentMenuNumber() == MENU_NUMERICAL_ENTRY) && (trxGetMode() == RADIO_MODE_ANALOG) && menuNumericalEntrySelcallOnPTT())
+							{
+								if (currentChannelData->txFreq != 0)
+								{
+									rxPowerSavingSetState(ECOPHASE_POWERSAVE_INACTIVE);
+									menuSystemPushNewMenu(UI_TX_SCREEN);
+								}
+							}
+							else if (currentChannelData->txFreq != 0)
 							{
 								rxPowerSavingSetState(ECOPHASE_POWERSAVE_INACTIVE);
 
@@ -1302,6 +1310,13 @@ void applicationMainTask(void)
 			}
 		}
 
+		if (mdcPageSticky && uiNotificationIsVisible() && ev.hasEvent &&
+			(((key_event == EVENT_KEY_CHANGE) && (ev.keys.key != 0) && ((buttons & BUTTON_SK2) == 0)) ||
+			 ((button_event == EVENT_BUTTON_CHANGE) && (ev.buttons != 0))))
+		{
+			mdcPageSticky = 0;
+			uiNotificationHide(true);
+		}
 		if (uiNotificationHasTimedOut())
 		{
 			uiNotificationHide(true);

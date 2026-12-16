@@ -29,6 +29,8 @@
  */
 #include "functions/calibration.h"
 #include "functions/ticks.h"
+extern volatile uint32_t mdcForceUnmuteUntil;
+extern volatile uint8_t mdcCallActive;
 #include "hardware/HR-C6000.h"
 #include "hardware/AT1846S.h"
 #include "functions/settings.h"
@@ -541,6 +543,7 @@ bool trxCheckAnalogSquelch(void)
 		}
 		if (currentRadioDevice->trxRxNoise > squelch + TRX_SQUELCH_HIST)							//add hysteresis to delay squelch closing. This prevents squelch chattering.
 		{
+			mdcCallActive = 0;
 			if (currentRadioDevice->analogSignalReceived || LedRead(LED_GREEN))
 			{
 				currentRadioDevice->analogSignalReceived = false;
@@ -568,6 +571,10 @@ bool trxCheckAnalogSquelch(void)
 		}
 
 		bool cssFlag = (rxCSSactive ? trxCheckCSSFlag(currentChannelData->rxTone) : false);
+		if (mdcCallActive && ((int32_t)(ticksGetMillis() - mdcForceUnmuteUntil) < 0))
+		{
+			cssFlag = true;
+		}
 
 		if (currentRadioDevice->analogSignalReceived)
 		{

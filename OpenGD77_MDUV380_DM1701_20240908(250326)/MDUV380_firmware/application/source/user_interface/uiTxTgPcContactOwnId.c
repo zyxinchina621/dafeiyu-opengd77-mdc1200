@@ -55,6 +55,19 @@ static menuStatus_t menuNumericalExitStatus = MENU_STATUS_SUCCESS;
 
 
 // public interface
+static const uint8_t *dtmfDigits2Code(void);
+bool menuNumericalEntrySelcallOnPTT(void)
+{
+	if (inAnalog && (menuDataGlobal.currentItemIndex == ENTRY_DTMF) && (strlen(digits) == 4))
+	{
+		dtmfSequencePrepare((uint8_t *)dtmfDigits2Code(), false);
+		menuNumericalExitStatus = MENU_STATUS_SUCCESS;
+		Play_Call_mdc(SELCALL);
+		return true;
+	}
+	return false;
+}
+
 menuStatus_t menuNumericalEntry(uiEvent_t *ev, bool isFirstRun)
 {
 	if (isFirstRun)

@@ -40,15 +40,25 @@ static volatile int bitPos = 0;
 static volatile uint8_t dataByte;
 
 
-static uint8_t  packet[50] ;
-static uint8_t  mdcout[50] ;
+static uint8_t  packet[72] ;
+static uint8_t  mdcout[72] ;
 //const uint8_t mdc1200_pre[] = {0x55,0x55,0x55,0x55,0x55,0x55,0x55};
-const uint8_t mdc1200_pre_amble[] = {0x00,0x00,0x00,0x00,0xff,0xff,0xff};
+const uint8_t mdc1200_pre_amble[] = {0x00,0x00,0x00,0x00,0xff,0xff,0xff,0x00,0x00,0x00,0x00,0xff,0xff,0xff,0x00,0x00,0x00,0x00,0xff,0xff,0xff,0x00,0x00,0x00,0x00,0xff,0xff,0xff};
 const uint8_t mdc1200_sync[5] = {0x07, 0x09, 0x2a, 0x44, 0x6f};
 
 const uint8_t mdc1200_sync_suc_xor[5] = {0xfb, 0x72, 0x40, 0x99, 0xa7};
 
 volatile mdcSendProgress_t mdcTxProgress= MDC_TX_IDLE; // used in the ISR
+
+volatile uint8_t mdcAckReceived = 0;
+volatile uint16_t mdcAckId = 0;
+volatile uint8_t mdcListenActive = 0;
+volatile uint8_t mdcPageSticky = 0;
+volatile uint32_t mdcForceUnmuteUntil = 0;
+volatile uint8_t mdcCallActive = 0;
+
+#define MDC_CALL_ATTEMPTS       3
+#define MDC_CALL_ACK_WINDOW_MS  1500U
 
 static void mdcTxEnded(void)
 {
@@ -373,7 +383,7 @@ unsigned int MDC1200_encode_single_packet(void *data, const uint8_t op, const ui
 
     size = (unsigned int) (p - (uint8_t *) data);
 
-    xor_modulation(data+7, size-7); //减去mdc1200_pre_amble 7 byte
+    xor_modulation(data+sizeof(mdc1200_pre_amble), size-sizeof(mdc1200_pre_amble));
 
     return size;
 }
@@ -414,7 +424,7 @@ unsigned int MDC1200_encode_double_packet(void *data, const uint8_t op, const ui
 	size = (unsigned int)(p - (uint8_t *)data);
 
 	//xor_modulation(data, size);
-	xor_modulation(data+7, size-7); //减去mdc1200_pre_amble 7 byte
+	xor_modulation(data+sizeof(mdc1200_pre_amble), size-sizeof(mdc1200_pre_amble));
 
 	return size;
 }
@@ -470,7 +480,7 @@ void Play_roger_mdc()
 void Play_Call_mdc(uint8_t op)
 {
 	char call_id[4] ;
-	//char buffer[SCREEN_LINE_BUFFER_SIZE];
+	char linebuf[24];
 
 	if (uiDataGlobal.DTMFContactList.buffer[0] != 0xFFU)
 	{
@@ -486,63 +496,159 @@ void Play_Call_mdc(uint8_t op)
 					HRC6000ClearIsWakingState();
 					trxSetTxCSS(currentChannelData->txTone);
 					trxSetTX();
-					// TX Delay;
-						uint32_t m = ticksGetMillis();
-						while((ticksGetMillis() - m) < 300U)
-						{
-							vTaskDelay((1 / portTICK_PERIOD_MS));
-						}
+					uint32_t m = ticksGetMillis();
+					while((ticksGetMillis() - m) < 300U)
+					{
+						vTaskDelay((1 / portTICK_PERIOD_MS));
+					}
 
 		snprintf(call_id, 5, "%X%X%X%X",uiDataGlobal.DTMFContactList.buffer[0],uiDataGlobal.DTMFContactList.buffer[1],uiDataGlobal.DTMFContactList.buffer[2],uiDataGlobal.DTMFContactList.buffer[3]);
-		displayClearRows(2,16,0);
-		displayPrintCore(50, 56, call_id, FONT_SIZE_2, TEXT_ALIGN_CENTER, false);
-		//USB_DEBUG_printf("id: %x %x %x %x \n ", call_id[0],call_id[1],call_id[2],call_id[3]);
 
+		if(op == CALL_ALERT)
+		{
+			uint16_t targetId = extractHex(call_id);
+			uint8_t gotAck = 0;
+			uint8_t attempt;
 
-	/*TX_send_MDC1200_2B(MDC1200_OP_CODE_CALL_ALERT, 0x89, extractHex(call_id), 0x81, 0x0d, extractHex("A018"));
-	while(mdcTxProgress == MDC_TX_IN_PROGRESS)
-	{};
-	mdcTxEnded();*/
-	if(op == CALL_ALERT)
-	{
-		displayPrintCore(50, 32, "MDC CALL", FONT_SIZE_3, TEXT_ALIGN_CENTER, false);
-		displayRenderRows(2,16);
-		TX_send_MDC1200_2B(MDC1200_OP_CODE_CALL_ALERT, 0x89, extractHex(call_id), 0x83, 0x0d, /*extractHex("A018")*/nonVolatileSettings.MDC_ID);
-	}
-	else if(op == RADIO_CHECK)
-	{
-		displayPrintCore(50, 32, "MDC CHECK", FONT_SIZE_3, TEXT_ALIGN_CENTER, false);
-		displayRenderRows(2,16);
-		TX_send_MDC1200(MDC1200_OP_CODE_RADIO_CHECK, 0x85, extractHex(call_id), false);
-	}
-	while(mdcTxProgress == MDC_TX_IN_PROGRESS)
-	{};
-	mdcTxEnded();
+			for (attempt = 1; (attempt <= MDC_CALL_ATTEMPTS) && (gotAck == 0); attempt++)
+			{
+				if (attempt > 1)
+				{
+					LedWrite(LED_RED, 1);
+					HRC6000ClearIsWakingState();
+					trxSetTxCSS(currentChannelData->txTone);
+					trxSetTX();
+					uint32_t t0 = ticksGetMillis();
+					while((ticksGetMillis() - t0) < 300U)
+					{
+						vTaskDelay((1 / portTICK_PERIOD_MS));
+					}
+				}
 
-	// In analog mode. Stop transmitting immediately
-	LedWrite(LED_RED, 0);
+				displayClearRows(0,16,0);
+				displayPrintCore(80, 24, "MDC CALL", FONT_SIZE_3, TEXT_ALIGN_CENTER, false);
+				snprintf(linebuf, sizeof(linebuf), "%d/%d", attempt, MDC_CALL_ATTEMPTS);
+				displayPrintCore(80, 48, linebuf, FONT_SIZE_2, TEXT_ALIGN_CENTER, false);
+				displayPrintCore(80, 64, call_id, FONT_SIZE_2, TEXT_ALIGN_CENTER, false);
+				displayRenderRows(0,16);
+
+				TX_send_MDC1200_2B(MDC1200_OP_CODE_CALL_ALERT, 0x89, targetId, 0x83, 0x0d, nonVolatileSettings.MDC_ID);
+				while(mdcTxProgress == MDC_TX_IN_PROGRESS)
+				{};
+				mdcTxEnded();
+
+				LedWrite(LED_RED, 0);
+				trxSetRxCSS(RADIO_DEVICE_PRIMARY, currentChannelData->rxTone);
+				trxActivateRx(true);
+				trxIsTransmitting = false;
+				trxTransmissionEnabled = false;
+
+				mdcAckReceived = 0;
+				mdcAckId = 0;
+				mdcListenActive = 1;
+				uint32_t tw = ticksGetMillis();
+				while ((ticksGetMillis() - tw) < MDC_CALL_ACK_WINDOW_MS)
+				{
+					Read_voice_data();
+					vTaskDelay((1 / portTICK_PERIOD_MS));
+					if (mdcAckReceived && (mdcAckId == targetId))
+					{
+						gotAck = 1;
+						break;
+					}
+				}
+				mdcListenActive = 0;
+			}
+
+			displayClearRows(0,16,0);
+			if (gotAck)
+			{
+				displayPrintCore(80, 24, "ACK OK", FONT_SIZE_3, TEXT_ALIGN_CENTER, false);
+				snprintf(linebuf, sizeof(linebuf), "ID:%04X", targetId);
+				displayPrintCore(80, 48, linebuf, FONT_SIZE_2, TEXT_ALIGN_CENTER, false);
+			}
+			else
+			{
+				displayPrintCore(80, 24, "NO ACK", FONT_SIZE_3, TEXT_ALIGN_CENTER, false);
+				snprintf(linebuf, sizeof(linebuf), "ID:%04X", targetId);
+				displayPrintCore(80, 48, linebuf, FONT_SIZE_2, TEXT_ALIGN_CENTER, false);
+			}
+			displayRenderRows(0,16);
+			uint32_t td = ticksGetMillis();
+			while ((ticksGetMillis() - td) < 2500U)
+			{
+				vTaskDelay((1 / portTICK_PERIOD_MS));
+			}
+		}
+		else if(op == SELCALL)
+		{
+			displayClearRows(0,16,0);
+			displayPrintCore(80, 24, "MDC SEL", FONT_SIZE_3, TEXT_ALIGN_CENTER, false);
+			displayRenderRows(0,16);
+			TX_send_MDC1200_2B(MDC1200_OP_CODE_CALL_ALERT, 0x89, extractHex(call_id), 0x80, 0x15, nonVolatileSettings.MDC_ID);
+			while(mdcTxProgress == MDC_TX_IN_PROGRESS)
+			{};
+			mdcTxEnded();
+			uint32_t ts = ticksGetMillis();
+			while ((ticksGetMillis() - ts) < 800U)
+			{
+				vTaskDelay((1 / portTICK_PERIOD_MS));
+			}
+		}
+		else if(op == RADIO_CHECK)
+		{
+			displayClearRows(0,16,0);
+			displayPrintCore(80, 24, "MDC CHECK", FONT_SIZE_3, TEXT_ALIGN_CENTER, false);
+			displayRenderRows(0,16);
+			TX_send_MDC1200(MDC1200_OP_CODE_RADIO_CHECK, 0x85, extractHex(call_id), false);
+			while(mdcTxProgress == MDC_TX_IN_PROGRESS)
+			{};
+			mdcTxEnded();
+		}
+
+		// In analog mode. Stop transmitting immediately
+		LedWrite(LED_RED, 0);
 
 #if defined(HAS_GPS)
-	if (nonVolatileSettings.gps > GPS_MODE_OFF)
-	{
-		gpsDataInputStartStop(true);
-	}
+		if (nonVolatileSettings.gps > GPS_MODE_OFF)
+		{
+			gpsDataInputStartStop(true);
+		}
 #endif
 
-	// Need to wrap this in Task Critical to avoid bus contention on the I2C bus.
+		// Need to wrap this in Task Critical to avoid bus contention on the I2C bus.
+		trxSetRxCSS(RADIO_DEVICE_PRIMARY, currentChannelData->rxTone);
+		trxActivateRx(true);
+		trxIsTransmitting = false;
+
+		menuSystemPopPreviousMenu();
+		uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN; // we need immediate redraw
+		trxTransmissionEnabled = false;
+	}
+}
+
+static void mdcSendAckTo(uint16_t toId)
+{
+	LedWrite(LED_GREEN, 0);
+	LedWrite(LED_RED, 1);
+	HRC6000ClearIsWakingState();
+	trxSetTxCSS(currentChannelData->txTone);
+	trxSetTX();
+	uint32_t t0 = ticksGetMillis();
+	while ((ticksGetMillis() - t0) < 150U)
+	{
+		vTaskDelay((1 / portTICK_PERIOD_MS));
+	}
+	TX_send_MDC1200_2B(MDC1200_OP_CODE_CALL_ALERT, 0x89, toId, 0xa0, 0x00, nonVolatileSettings.MDC_ID);
+	while (mdcTxProgress == MDC_TX_IN_PROGRESS)
+	{};
+	mdcTxEnded();
+	LedWrite(LED_RED, 0);
 	trxSetRxCSS(RADIO_DEVICE_PRIMARY, currentChannelData->rxTone);
 	trxActivateRx(true);
 	trxIsTransmitting = false;
-
-	menuSystemPopPreviousMenu();
-	uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN; // we need immediate redraw
 	trxTransmissionEnabled = false;
-	}
-
-	//USB_DEBUG_printf("id: %x %x %x %x \n ", call_id[0],call_id[1],call_id[2],call_id[3]);
-	// USB_DEBUG_printf("id: %x %x %x %x \n ", uiDataGlobal.DTMFContactList.buffer[0],uiDataGlobal.DTMFContactList.buffer[1],uiDataGlobal.DTMFContactList.buffer[2],uiDataGlobal.DTMFContactList.buffer[3]);
 }
-
 
 //////////////////////////////////////////////////
 void Read_voice_data()
@@ -614,6 +720,7 @@ void Read_voice_data()
 	        }
 	        else if(op == 0x03)
 	        {
+	        	mdcAckId = unitID; mdcAckReceived = 1;
 	        	snprintf(mcd_id, 9, "%04X ACK\n", unitID);
 	        	uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 5000, mcd_id, true);
 	        }
@@ -623,21 +730,49 @@ void Read_voice_data()
 	        unsigned char op, arg, extra0, extra1, extra2, extra3;
 	        unsigned short unitID;
 	        mdc_decoder_get_double_packet(&op, &arg, &unitID, &extra0, &extra1, &extra2, &extra3);
-	        if((extra1 == 0x0d || extra1 == 0x05 || extra1 == 0x15) && op == MDC1200_OP_CODE_CALL_ALERT)
+	        if((extra1 == 0x0d || extra1 == 0x05 || extra1 == 0x15) && op == MDC1200_OP_CODE_CALL_ALERT && unitID == nonVolatileSettings.MDC_ID)
 	        {
-	        	if(!settingsIsOptionBitSet(BIT_SECONDARY_LANGUAGE))
+	        	if (extra1 == 0x15)
 	        	{
-	        		snprintf(mcd_call, 16, "ID:%02X%02X CALL", extra2,extra3);
+	        		// Selective call (single call): display + beep, but NO ACK
+	        		if(!settingsIsOptionBitSet(BIT_SECONDARY_LANGUAGE))
+	        		{
+	        			snprintf(mcd_call, 16, "ID:%02X%02X SELCALL", extra2,extra3);
+	        		}
+	        		else
+	        		{
+	        			snprintf(mcd_call, 16, "ID:%02X%02X \xB5\xA5\xBA\xF4", extra2,extra3);	//"单呼"
+	        		}
+	        		uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 5000, mcd_call, true);
+	        		soundSetMelody(MELODY_MCD_CALL_BEEP);
+	        		uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 0x7FFFFFFFU, mcd_call, true);
+	        		mdcPageSticky = 1;
+	        		mdcCallActive = 1;
+	        		mdcForceUnmuteUntil = ticksGetMillis() + 60000U;
 	        	}
 	        	else
 	        	{
-	        		snprintf(mcd_call, 16, "ID:%02X%02X \xBA\xF4\xBD\xD0", extra2,extra3);	//"呼叫"
+	        		if(!settingsIsOptionBitSet(BIT_SECONDARY_LANGUAGE))
+	        		{
+	        			snprintf(mcd_call, 16, "ID:%02X%02X CALL", extra2,extra3);
+	        		}
+	        		else
+	        		{
+	        			snprintf(mcd_call, 16, "ID:%02X%02X \xBA\xF4\xBD\xD0", extra2,extra3);	//"呼叫"
+	        		}
+	        		uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 5000, mcd_call, true);
+	        		soundSetMelody(MELODY_MCD_CALL_BEEP);
+	        		// auto-ACK the paging radio so its sender sees success
+	        		mdcSendAckTo((uint16_t)((extra2 << 8) | extra3));
+	        		// keep the incoming page visible until the user presses a key
+	        		uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 0x7FFFFFFFU, mcd_call, true);
+	        		mdcPageSticky = 1;
 	        	}
-	        	uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 5000, mcd_call, true);
-	        	soundSetMelody(MELODY_MCD_CALL_BEEP);
 	        }
 	        else if(extra0 == 0xa0 && extra1 == 0x00 && op == MDC1200_OP_CODE_CALL_ALERT)
 	        {
+	        	mdcAckId = (uint16_t)((extra2 << 8) | extra3);
+	        	mdcAckReceived = 1;
 	        	if(!settingsIsOptionBitSet(BIT_SECONDARY_LANGUAGE))
 	        	{
 	        		snprintf(mcd_call, 16, "ID:%02X%02X ACK", extra2,extra3);

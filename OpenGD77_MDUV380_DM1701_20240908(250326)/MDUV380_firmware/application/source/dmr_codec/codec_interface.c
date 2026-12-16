@@ -7,7 +7,6 @@
  * are met:
  *
  * 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
- *
  * 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer
  *    in the documentation and/or other materials provided with the distribution.
  *
@@ -32,135 +31,157 @@
 
 static uint16_t bitbuffer_encode[72];
 
+/*
+ * NOTE: The original code used assignments to explicit-register variables
+ *   register int r0 asm("r0") __attribute__((unused)); r0 = ...;
+ * to set up r0/r1/r2 for the AMBE_* blob calls. Modern GCC treats those
+ * assignments as dead stores and removes them, leaving the registers with
+ * garbage and crashing the DMR codec. They are now passed as real inline-asm
+ * operands so the compiler must materialise the values.
+ */
+
 void codecDecode(uint8_t *indata_ptr, int numbBlocks)
 {
 	uint16_t bitbuffer_decode[49];
 
-
-	register int r0 asm ("r0") __attribute__((unused));
-	register int r1 asm ("r1") __attribute__((unused));
-	register int r2 asm ("r2") __attribute__((unused));
-
-    for (int idx = 0; idx < numbBlocks; idx++)
-    {
+	for (int idx = 0; idx < numbBlocks; idx++)
+	{
 		initFrame(indata_ptr, bitbuffer_decode);
 		indata_ptr += 9;
 
-		soundSetupBuffer();// this just sets currentWaveBuffer but the compiler seems to optimise out the code if I try to do it in this file
-		r2 = (int)bitbuffer_decode;
-		r0 = (int)currentWaveBuffer;
-		r1 = (int)ambebuffer_decode;
+		soundSetupBuffer();// this just sets currentWaveBuffer
+		{
+			register uint32_t r0v asm ("r0") = (uint32_t)currentWaveBuffer;
+			register uint32_t r1v asm ("r1") = (uint32_t)ambebuffer_decode;
+			register uint32_t r2v asm ("r2") = (uint32_t)bitbuffer_decode;
 
-		asm volatile (
-			"PUSH {R4-R11}\n"
-			"SUB SP, SP, #0x10\n"
-			"STR R1, [SP, #0x08]\n"
-			"LDR R1, =0\n"
-			"STR R1, [SP, #0x04]\n"
-			"LDR R1, =0\n"
-			"STR R1, [SP, #0x00]\n"
-			"LDR R3, =0\n"
-			"LDR R1, =80\n"
-			"BL " QU(AMBE_DECODE)
-			"ADD SP, SP, #0x10\n"
-			"POP {R4-R11}"
-		);
-
-		soundStoreBuffer();
-
-		soundSetupBuffer();// this just sets currentWaveBuffer but the compiler seems to optimise out the code if I try to do it in this file
-		r2 = (int)bitbuffer_decode;
-		r0 = (int)currentWaveBuffer;
-		r1 = (int)ambebuffer_decode;
-
-		asm volatile (
-			"PUSH {R4-R11}\n"
-			"SUB SP, SP, #0x10\n"
-			"STR R1, [SP, #0x08]\n"
-			"LDR R1, =1\n"
-			"STR R1, [SP, #0x04]\n"
-			"LDR R1, =0\n"
-			"STR R1, [SP, #0x00]\n"
-			"LDR R3, =0\n"
-			"LDR R1, =80\n"
-			"BL " QU(AMBE_DECODE)
-			"ADD SP, SP, #0x10\n"
-			"POP {R4-R11}"
-		);
+			asm volatile (
+				"PUSH {R4-R11}\n"
+				"SUB SP, SP, #0x10\n"
+				"STR R1, [SP, #0x08]\n"
+				"LDR R1, =0\n"
+				"STR R1, [SP, #0x04]\n"
+				"LDR R1, =0\n"
+				"STR R1, [SP, #0x00]\n"
+				"LDR R3, =0\n"
+				"LDR R1, =80\n"
+				"BL " QU(AMBE_DECODE) "\n"
+				"ADD SP, SP, #0x10\n"
+				"POP {R4-R11}"
+				: "+r"(r0v), "+r"(r1v), "+r"(r2v)
+				:
+				: "r3", "r12", "lr", "cc", "memory"
+			);
+		}
 
 		soundStoreBuffer();
-    }
+
+		soundSetupBuffer();// this just sets currentWaveBuffer
+		{
+			register uint32_t r0v asm ("r0") = (uint32_t)currentWaveBuffer;
+			register uint32_t r1v asm ("r1") = (uint32_t)ambebuffer_decode;
+			register uint32_t r2v asm ("r2") = (uint32_t)bitbuffer_decode;
+
+			asm volatile (
+				"PUSH {R4-R11}\n"
+				"SUB SP, SP, #0x10\n"
+				"STR R1, [SP, #0x08]\n"
+				"LDR R1, =1\n"
+				"STR R1, [SP, #0x04]\n"
+				"LDR R1, =0\n"
+				"STR R1, [SP, #0x00]\n"
+				"LDR R3, =0\n"
+				"LDR R1, =80\n"
+				"BL " QU(AMBE_DECODE) "\n"
+				"ADD SP, SP, #0x10\n"
+				"POP {R4-R11}"
+				: "+r"(r0v), "+r"(r1v), "+r"(r2v)
+				:
+				: "r3", "r12", "lr", "cc", "memory"
+			);
+		}
+
+		soundStoreBuffer();
+	}
 }
 
 void codecEncodeBlock(uint8_t *outdata_ptr)
 {
-	register int r0 asm ("r0") __attribute__((unused));
-	register int r1 asm ("r1") __attribute__((unused));
-	register int r2 asm ("r2") __attribute__((unused));
-
 	memset((uint8_t *)outdata_ptr, 0, 9);// fills with zeros
 	memset(bitbuffer_encode, 0, sizeof(bitbuffer_encode));// faster to call memset as it will be compiled as optimised code
 
+	soundRetrieveBuffer();// gets currentWaveBuffer pointer used as input r2 to the encoder
+	{
+		register uint32_t r0v asm ("r0") = (uint32_t)bitbuffer_encode;
+		register uint32_t r1v asm ("r1") = (uint32_t)ambebuffer_encode;
+		register uint32_t r2v asm ("r2") = (uint32_t)currentWaveBuffer;
+
+		asm volatile (
+			"PUSH {R4-R11}\n"
+			"SUB SP, SP, #0x14\n"
+			"STR R1, [SP, #0x0C]\n"
+			"LDR R1, =0x00002000\n"
+			"STR R1, [SP, #0x08]\n"
+			"LDR R1, =0\n"
+			"STR R1, [SP, #0x04]\n"
+			"LDR R1, =0x00001840\n"
+			"STR R1, [SP, #0x00]\n"
+			"LDR R3, =80\n"
+			"LDR R1, =0\n"
+			"BL " QU(AMBE_ENCODE) "\n"
+			"ADD SP, SP, #0x14\n"
+			"POP {R4-R11}"
+			: "+r"(r0v), "+r"(r1v), "+r"(r2v)
+			:
+			: "r3", "r12", "lr", "cc", "memory"
+		);
+	}
 
 	soundRetrieveBuffer();// gets currentWaveBuffer pointer used as input r2 to the encoder
+	{
+		register uint32_t r0v asm ("r0") = (uint32_t)bitbuffer_encode;
+		register uint32_t r1v asm ("r1") = (uint32_t)ambebuffer_encode;
+		register uint32_t r2v asm ("r2") = (uint32_t)currentWaveBuffer;
 
-	r0 = (int)bitbuffer_encode;
-	r2 = (int)currentWaveBuffer;//tmp_wavbuffer;
-	r1 = (int)ambebuffer_encode;// seems to be a hard coded (defined) memory address of 0x1FFF6B60. I'm not sure why it has to be hard coded, since its passed as a paramater (register)
+		asm volatile (
+			"PUSH {R4-R11}\n"
+			"SUB SP, SP, #0x14\n"
+			"STR R1, [SP, #0x0C]\n"
+			"LDR R1, =0x00002000\n"
+			"STR R1, [SP, #0x08]\n"
+			"LDR R1, =1\n"
+			"STR R1, [SP, #0x04]\n"
+			"LDR R1, =0x00000800\n"
+			"STR R1, [SP, #0x00]\n"
+			"LDR R3, =80\n"
+			"LDR R1, =0\n"
+			"BL " QU(AMBE_ENCODE) "\n"
+			"ADD SP, SP, #0x14\n"
+			"POP {R4-R11}"
+			: "+r"(r0v), "+r"(r1v), "+r"(r2v)
+			:
+			: "r3", "r12", "lr", "cc", "memory"
+		);
+	}
 
-	asm volatile (
-		"PUSH {R4-R11}\n"
-		"SUB SP, SP, #0x14\n"
-		"STR R1, [SP, #0x0C]\n"
-		"LDR R1, =0x00002000\n"
-		"STR R1, [SP, #0x08]\n"
-		"LDR R1, =0\n"
-		"STR R1, [SP, #0x04]\n"
-		"LDR R1, =0x00001840\n"
-		"STR R1, [SP, #0x00]\n"
-		"LDR R3, =80\n"
-		"LDR R1, =0\n"
-		"BL " QU(AMBE_ENCODE)
-		"ADD SP, SP, #0x14\n"
-		"POP {R4-R11}"
-	);
+	{
+		register uint32_t r0v asm ("r0") = (uint32_t)bitbuffer_encode;
+		register uint32_t r1v asm ("r1") = (uint32_t)ambebuffer_encode_ecc;
 
-	soundRetrieveBuffer();// gets currentWaveBuffer pointer used as input r2 to the encoder
-
-	r0 = (int)bitbuffer_encode;
-	r2 = (int)currentWaveBuffer;//tmp_wavbuffer;
-	r1 = (int)ambebuffer_encode;
-
-	asm volatile (
-		"PUSH {R4-R11}\n"
-		"SUB SP, SP, #0x14\n"
-		"STR R1, [SP, #0x0C]\n"
-		"LDR R1, =0x00002000\n"
-		"STR R1, [SP, #0x08]\n"
-		"LDR R1, =1\n"
-		"STR R1, [SP, #0x04]\n"
-		"LDR R1, =0x00000800\n"
-		"STR R1, [SP, #0x00]\n"
-		"LDR R3, =80\n"
-		"LDR R1, =0\n"
-		"BL " QU(AMBE_ENCODE)
-		"ADD SP, SP, #0x14\n"
-		"POP {R4-R11}"
-	);
-
-	r0 = (int)bitbuffer_encode;
-	r1 = (int)ambebuffer_encode_ecc;
-
-	asm volatile (
-		"PUSH {R4-R11}\n"
-		"SUB SP, SP, #0x14\n"
-		"MOV R3, R1\n"
-		"LDR R2, =0\n"
-		"MOV R1, R0\n"
-		"BL " QU(AMBE_ENCODE_ECC)
-		"ADD SP, SP, #0x14\n"
-		"POP {R4-R11}"
-	);
+		asm volatile (
+			"PUSH {R4-R11}\n"
+			"SUB SP, SP, #0x14\n"
+			"MOV R3, R1\n"
+			"LDR R2, =0\n"
+			"MOV R1, R0\n"
+			"BL " QU(AMBE_ENCODE_ECC) "\n"
+			"ADD SP, SP, #0x14\n"
+			"POP {R4-R11}"
+			: "+r"(r0v), "+r"(r1v)
+			:
+			: "r2", "r3", "r12", "lr", "cc", "memory"
+		);
+	}
 
 	for (int i = 0; i < 72; i++)
 	{

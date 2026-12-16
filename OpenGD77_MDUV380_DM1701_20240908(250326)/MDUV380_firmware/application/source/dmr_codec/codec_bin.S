@@ -26,4 +26,4 @@
  */
 
 .section .codec_bin_section_1
-.incbin "../application/source/linkerdata/codec_bin_section_1.bin"
+.incbin "application/source/linkerdata/codec_bin_section_1.bin"

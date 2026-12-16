@@ -43,6 +43,9 @@ typedef unsigned char mdc_u8_t;
 typedef int mdc_int_t;
 
 extern volatile mdcSendProgress_t mdcTxProgress;
+extern volatile uint8_t mdcPageSticky;
+extern volatile uint32_t mdcForceUnmuteUntil;
+extern volatile uint8_t mdcCallActive;
 
 void mdcBitStreamSender(void);
 void Play_roger_mdc();
@@ -51,6 +54,7 @@ void Read_voice_data();
 
 #define CALL_ALERT 1
 #define RADIO_CHECK 2
+#define SELCALL 3
 
 #endif // PLATFORM_GD77S
 #endif /* INCLUDE_FUNCTIONS_MDC1200_H_ */

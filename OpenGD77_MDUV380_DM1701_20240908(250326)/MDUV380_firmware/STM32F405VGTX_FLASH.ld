@@ -181,6 +181,8 @@ SECTIONS
   * If initialized variables will be placed in this section,
   * the startup code needs to be modified to copy the init-values.
   */
+  _siccmram = LOADADDR(.ccmram);
+
   .ccmram :
   {
     . = ALIGN(4);
