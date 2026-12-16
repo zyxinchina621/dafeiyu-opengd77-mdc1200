@@ -2,6 +2,8 @@
 
 基于 OpenGD77 汉化源码 `OpenGD77_MDUV380_DM1701_20240908(250326)`（TYT MD-UV390 PLUS 10W 中文版）的修改分支。
 
+> 「大肥鱼」= 负责写代码/调试/构建的 AI 助手（Hermes）；电台实操、实测与需求来自 BG7JZI。
+
 - `main`：zip 原始源码，原样未改
 - `mdc1200`：本分支 —— MDC1200 page（Call Alert）/ 选呼（Voice SelCall）增强 + 两处编译相关修复
 
@@ -54,4 +56,4 @@ python3 tools/run_loader.py -f out.bin -m MD-UV380 -s "MD9600-CSV(2571V5)-V26.45
 ## 许可 / 免责
 
 - 原 OpenGD77 源码遵循其非商业许可（见 `license.txt` 与 `license.txt` in firmware folder）：禁止商业用途。
-- 修改者：大肥鱼（BG7JZI）与 Hermes 协助；仅供业余无线电非商业使用，刷机有风险，后果自负。
+- 修改：大肥鱼（Hermes，AI 助手，主刀代码/调试/构建）；需求提出、对讲机实操与测试：BG7JZI（zyxinchina621）。仅供业余无线电非商业使用，刷机有风险，后果自负。
