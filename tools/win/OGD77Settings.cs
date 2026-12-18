@@ -48,7 +48,7 @@ namespace OGD77Settings
         {
             Text = "OpenGD77 设置编辑器（MD-UV390 等）";
             Width = 980;
-            Height = 760;
+            Height = 800;
             StartPosition = FormStartPosition.CenterScreen;
             Font = new Font("Microsoft YaHei UI", 9F);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
@@ -374,7 +374,7 @@ namespace OGD77Settings
 
         int AddSoundGroup(TabPage page, int y)
         {
-            GroupBox g = MakeGroup(page, "声音 / 提示音", ref y, 140);
+            GroupBox g = MakeGroup(page, "声音 / 提示音", ref y, 156);
             TableLayoutPanel t = MakeGrid(g, 4);
             MakeEnumField(t, 0, 0, "音频提示模式", 99, new ComboItem[] {
                 new ComboItem(0, "静音"), new ComboItem(1, "蜂鸣"), new ComboItem(2, "蜂鸣（无按键音）"),
@@ -407,7 +407,7 @@ namespace OGD77Settings
 
         int AddDmrGroup(TabPage page, int y)
         {
-            GroupBox g = MakeGroup(page, "DMR 设置", ref y, 172);
+            GroupBox g = MakeGroup(page, "DMR 设置", ref y, 188);
             TableLayoutPanel t = MakeGrid(g, 5);
             MakeEnumField(t, 0, 0, "DMR 目标过滤", 90, new ComboItem[] {
                 new ComboItem(0, "无"), new ComboItem(1, "仅 TG"), new ComboItem(2, "仅私有呼叫/DC"), new ComboItem(3, "接收组") });
@@ -426,7 +426,7 @@ namespace OGD77Settings
 
         int AddScanGroup(TabPage page, int y)
         {
-            GroupBox g = MakeGroup(page, "扫描 / 省电 / 其他", ref y, 172);
+            GroupBox g = MakeGroup(page, "扫描 / 省电 / 其他", ref y, 188);
             TableLayoutPanel t = MakeGrid(g, 5);
             MakeNumField(t, 0, 0, "扫描模式暂停", 84, 0, 255, false);
             MakeNumField(t, 0, 1, "扫描延迟", 85, 0, 255, false);
@@ -443,7 +443,7 @@ namespace OGD77Settings
 
         int AddOtherGroup(TabPage page, int y)
         {
-            GroupBox g = MakeGroup(page, "静噪 / 发射 / 其他", ref y, 140);
+            GroupBox g = MakeGroup(page, "静噪 / 发射 / 其他", ref y, 156);
             TableLayoutPanel t = MakeGrid(g, 4);
             MakeNumField(t, 0, 0, "静噪 VHF", 102, 0, 255, false);
             MakeNumField(t, 0, 1, "静噪 200M", 103, 0, 255, false);
@@ -479,7 +479,7 @@ namespace OGD77Settings
                 "21 显示频道距离",
                 "25 显示 RSSI 表"
             };
-            GroupBox g = MakeGroup(page, "高级：bitfieldOptions 位标志（不知道含义的不要动）", ref y, 28 + bits.Length * 26 + 70);
+            GroupBox g = MakeGroup(page, "高级：bitfieldOptions 位标志（不知道含义的不要动）", ref y, 28 + bits.Length * 24 + 55);
             bitNumbers = bits;
             Panel p = new Panel();
             p.Dock = DockStyle.Fill;
@@ -517,7 +517,7 @@ namespace OGD77Settings
                 Buffer.BlockCopy(b, 0, d, 36, 4);
             });
 
-            GroupBox gq = MakeGroup(page, "快捷设置 quickkeys（0x7524，20 字节，只读显示；修改可后续加）", ref y, 80);
+            GroupBox gq = MakeGroup(page, "快捷设置 quickkeys（0x7524，20 字节，只读显示；修改可后续加）", ref y, 72);
             txtQuickKeys = new TextBox();
             txtQuickKeys.Multiline = true;
             txtQuickKeys.ReadOnly = true;
