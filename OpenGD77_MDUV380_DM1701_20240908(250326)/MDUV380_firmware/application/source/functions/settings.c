@@ -191,6 +191,15 @@ bool settingsLoadSettings(bool reset)
 
 	currentLanguage = &languages[(settingsIsOptionBitSet(BIT_SECONDARY_LANGUAGE) ? 1 : 0)];
 
+	// One-time migration from the old ROGER_TONE layout (0=off,1..4=MDC-1/MDC-2/MDC-1L/MDC-2L)
+	if (nonVolatileSettings.MDC_PREAMBLE == 0)
+	{
+		uint8_t legacy = nonVolatileSettings.MDC_PTT_ID;
+		nonVolatileSettings.MDC_PTT_ID = (legacy == 0) ? MDC_PTT_ID_OFF : MDC_PTT_ID_POST;
+		nonVolatileSettings.MDC_PREAMBLE = (uint8_t)((((legacy == 3) || (legacy == 4)) ? 4 : 1) + 1); // low nibble only, pre-delay 0
+		settingsSaveSettings(false);
+	}
+
 	soundBeepVolumeDivider = nonVolatileSettings.beepVolumeDivider;
 
 	trxSetAnalogFilterLevel(nonVolatileSettings.analogFilterLevel);
@@ -400,8 +409,8 @@ bool settingsRestoreDefaultSettings(void)
 #else // These two has to be used on any platform but RD5R
 	//nonVolatileSettings.UNUSED_1 = 0;
 	nonVolatileSettings.MDC_ID = 0;
-	//nonVolatileSettings.UNUSED_2 = 0;
-	nonVolatileSettings.ROGER_TONE = 0;
+	nonVolatileSettings.MDC_PTT_ID = MDC_PTT_ID_OFF;
+	nonVolatileSettings.MDC_PREAMBLE = 1 + 1; // 1 preamble cycle (original short 7 bytes)
 #endif
 
 #if !defined(PLATFORM_GD77S)

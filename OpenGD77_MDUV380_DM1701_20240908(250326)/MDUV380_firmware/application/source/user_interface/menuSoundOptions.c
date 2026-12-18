@@ -75,7 +75,9 @@ enum
 #if defined(PLATFORM_MD9600)
 	OPTIONS_SPEAKER_CLICK_SUPPRESS,
 #endif
-	OPTIONS_ROGER_TONE,
+	OPTIONS_MDC_PTT_ID,
+	OPTIONS_MDC_PREAMBLE,
+	OPTIONS_MDC_PRETIME,
 	NUM_SOUND_MENU_ITEMS
 };
 
@@ -272,22 +274,46 @@ static void updateScreen(bool isFirstRun)
 						rightSideConst = currentLanguage->off;
 					}
 					break;
-				case OPTIONS_ROGER_TONE:
-					leftSide = currentLanguage->roger_tone;
-					//if (settingsIsOptionBitSet(BIT_ROGER_TONE))
-					if(nonVolatileSettings.ROGER_TONE == 1)
+				case OPTIONS_MDC_PTT_ID:
+					leftSide = currentLanguage->mdc_ptt_id;
+					if (nonVolatileSettings.MDC_PTT_ID == MDC_PTT_ID_PRE)
 					{
-						//rightSideConst = currentLanguage->on;
-						//snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "MDC'%04x'",nonVolatileSettings.MDC_ID);
-						snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "MDC-1");
+						rightSideConst = currentLanguage->mdc_pre;
 					}
-					else if(nonVolatileSettings.ROGER_TONE == 2)
+					else if (nonVolatileSettings.MDC_PTT_ID == MDC_PTT_ID_POST)
 					{
-						snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "MDC-2");
+						rightSideConst = currentLanguage->mdc_post;
+					}
+					else if (nonVolatileSettings.MDC_PTT_ID == MDC_PTT_ID_BOTH)
+					{
+						rightSideConst = currentLanguage->mdc_both;
 					}
 					else
 					{
 						rightSideConst = currentLanguage->off;
+					}
+					break;
+				case OPTIONS_MDC_PREAMBLE:
+					{
+						uint8_t stored = nonVolatileSettings.MDC_PREAMBLE & 0x0F;
+						uint8_t cycles = (stored >= 1) ? (stored - 1) : 0;
+						if (cycles > MDC_PREAMBLE_MAX_CYCLES)
+						{
+							cycles = MDC_PREAMBLE_MAX_CYCLES;
+						}
+						leftSide = currentLanguage->mdc_preamble;
+						snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%u", cycles);
+					}
+					break;
+				case OPTIONS_MDC_PRETIME:
+					{
+						uint8_t steps = (nonVolatileSettings.MDC_PREAMBLE >> 4) & 0x0F;
+						if (steps > MDC_PRETIME_MAX_STEPS)
+						{
+							steps = MDC_PRETIME_MAX_STEPS;
+						}
+						leftSide = currentLanguage->mdc_pretime;
+						snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%ums", (unsigned int)steps * 50U);
 					}
 					break;
 #if defined(PLATFORM_MD9600)
@@ -552,14 +578,31 @@ static void handleEvent(uiEvent_t *ev)
 						settingsIncrement(nonVolatileSettings.DMR_RxAGC, 1);
 					}
 					break;
-				case OPTIONS_ROGER_TONE:
-					/*if (!settingsIsOptionBitSet(BIT_ROGER_TONE))
+				case OPTIONS_MDC_PTT_ID:
+					if (nonVolatileSettings.MDC_PTT_ID < MDC_PTT_ID_BOTH)
 					{
-						settingsSetOptionBit(BIT_ROGER_TONE, true);
-					}*/
-					if(nonVolatileSettings.ROGER_TONE < 2)
+						settingsIncrement(nonVolatileSettings.MDC_PTT_ID, 1);
+					}
+					break;
+				case OPTIONS_MDC_PREAMBLE:
 					{
-						nonVolatileSettings.ROGER_TONE++;
+						uint8_t stored = nonVolatileSettings.MDC_PREAMBLE & 0x0F;
+						uint8_t cycles = (stored >= 1) ? (stored - 1) : 0;
+						if (cycles < MDC_PREAMBLE_MAX_CYCLES)
+						{
+							settingsIncrement(cycles, 1);
+							nonVolatileSettings.MDC_PREAMBLE = (uint8_t)((nonVolatileSettings.MDC_PREAMBLE & 0xF0) | ((cycles + 1) & 0x0F));
+						}
+					}
+					break;
+				case OPTIONS_MDC_PRETIME:
+					{
+						uint8_t steps = (nonVolatileSettings.MDC_PREAMBLE >> 4) & 0x0F;
+						if (steps < MDC_PRETIME_MAX_STEPS)
+						{
+							settingsIncrement(steps, 1);
+							nonVolatileSettings.MDC_PREAMBLE = (uint8_t)((nonVolatileSettings.MDC_PREAMBLE & 0x0F) | ((steps & 0x0F) << 4));
+						}
 					}
 					break;
 #if defined(PLATFORM_MD9600)
@@ -696,14 +739,31 @@ static void handleEvent(uiEvent_t *ev)
 						}
 					}
 					break;
-				case OPTIONS_ROGER_TONE:
-					/*if (settingsIsOptionBitSet(BIT_ROGER_TONE))
+				case OPTIONS_MDC_PTT_ID:
+					if (nonVolatileSettings.MDC_PTT_ID > MDC_PTT_ID_OFF)
 					{
-						settingsSetOptionBit(BIT_ROGER_TONE, false);
-					}*/
-					if(nonVolatileSettings.ROGER_TONE > 0)
+						settingsDecrement(nonVolatileSettings.MDC_PTT_ID, 1);
+					}
+					break;
+				case OPTIONS_MDC_PREAMBLE:
 					{
-						nonVolatileSettings.ROGER_TONE--;
+						uint8_t stored = nonVolatileSettings.MDC_PREAMBLE & 0x0F;
+						uint8_t cycles = (stored >= 1) ? (stored - 1) : 0;
+						if (cycles > 0)
+						{
+							settingsDecrement(cycles, 1);
+							nonVolatileSettings.MDC_PREAMBLE = (uint8_t)((nonVolatileSettings.MDC_PREAMBLE & 0xF0) | ((cycles + 1) & 0x0F));
+						}
+					}
+					break;
+				case OPTIONS_MDC_PRETIME:
+					{
+						uint8_t steps = (nonVolatileSettings.MDC_PREAMBLE >> 4) & 0x0F;
+						if (steps > 0)
+						{
+							settingsDecrement(steps, 1);
+							nonVolatileSettings.MDC_PREAMBLE = (uint8_t)((nonVolatileSettings.MDC_PREAMBLE & 0x0F) | ((steps & 0x0F) << 4));
+						}
 					}
 					break;
 #if defined(PLATFORM_MD9600)

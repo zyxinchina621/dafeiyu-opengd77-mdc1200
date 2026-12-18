@@ -137,6 +137,13 @@ typedef enum
 #define RADIO_BANDS_TOTAL_NUM_SQUELCH 3
 #endif
 
+#define MDC_PTT_ID_OFF   0
+#define MDC_PTT_ID_PRE   1
+#define MDC_PTT_ID_POST  2
+#define MDC_PTT_ID_BOTH  3
+#define MDC_PREAMBLE_MAX_CYCLES 8
+#define MDC_PRETIME_MAX_STEPS   10   // 50 ms per step -> 0..500 ms
+
 typedef struct
 {
 	uint32_t 		magicNumber;
@@ -164,7 +171,9 @@ typedef struct
 	int16_t			currentChannelIndexInAllZone;
 #else // These two has to be used on any platform but RD5R
 	uint16_t		MDC_ID;//UNUSED_1;
-	uint16_t		ROGER_TONE;//UNUSED_2;
+	// Old uint16_t ROGER_TONE split into two bytes to keep EEPROM layout/size unchanged
+	uint8_t			MDC_PTT_ID;      // 0=off, 1=pre, 2=post, 3=both
+	uint8_t			MDC_PREAMBLE;    // low nibble = cycles+1 (1..9 => 0..8 cycles; 0 = legacy/unset), high nibble = pre-delay steps (50 ms each)
 #endif
 	uint16_t		aprsBeaconingSettingsPart2;
 	uint8_t			txPowerLevel;

@@ -332,6 +332,12 @@ typedef struct
    const char show_rssi_meter[LANGUAGE_TEXTS_LENGTH];
    const char roger_tone[LANGUAGE_TEXTS_LENGTH];
    const char show_mdc_id[LANGUAGE_TEXTS_LENGTH];
+   const char mdc_ptt_id[LANGUAGE_TEXTS_LENGTH];
+   const char mdc_preamble[LANGUAGE_TEXTS_LENGTH];
+   const char mdc_pre[LANGUAGE_TEXTS_LENGTH];
+   const char mdc_post[LANGUAGE_TEXTS_LENGTH];
+   const char mdc_both[LANGUAGE_TEXTS_LENGTH];
+   const char mdc_pretime[LANGUAGE_TEXTS_LENGTH];
 } stringsTable_t;
 
 #endif // _OPENGD77_UILANGUAGE_H_

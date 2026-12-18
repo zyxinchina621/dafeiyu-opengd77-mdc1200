@@ -40,11 +40,20 @@ static volatile int bitPos = 0;
 static volatile uint8_t dataByte;
 
 
-static uint8_t  packet[72] ;
-static uint8_t  mdcout[72] ;
-//const uint8_t mdc1200_pre[] = {0x55,0x55,0x55,0x55,0x55,0x55,0x55};
-const uint8_t mdc1200_pre_amble[] = {0x00,0x00,0x00,0x00,0xff,0xff,0xff,0x00,0x00,0x00,0x00,0xff,0xff,0xff,0x00,0x00,0x00,0x00,0xff,0xff,0xff,0x00,0x00,0x00,0x00,0xff,0xff,0xff};
+static uint8_t  packet[128] ;
+static uint8_t  mdcout[128] ;
+// 1 preamble cycle (7 bytes, 4x 0x00 + 3x 0xFF)
+static const uint8_t mdc_preamble_cycle[7] = {0x00,0x00,0x00,0x00,0xff,0xff,0xff};
+#define MDC_PAGE_PREAMBLE_CYCLES 4  // page / selcall / radio check keep 28 bytes (4 cycles)
 const uint8_t mdc1200_sync[5] = {0x07, 0x09, 0x2a, 0x44, 0x6f};
+
+static void mdcBuildPreamble(uint8_t *p, uint8_t cycles)
+{
+    for (uint16_t i = 0; i < ((uint16_t)cycles * sizeof(mdc_preamble_cycle)); i++)
+    {
+        p[i] = mdc_preamble_cycle[i % sizeof(mdc_preamble_cycle)];
+    }
+}
 
 const uint8_t mdc1200_sync_suc_xor[5] = {0xfb, 0x72, 0x40, 0x99, 0xa7};
 
@@ -355,13 +364,14 @@ uint8_t *encode_data(void *data) {
     return data8 + (MDC1200_FEC_K * 2);
 }
 
-unsigned int MDC1200_encode_single_packet(void *data, const uint8_t op, const uint8_t arg, const uint16_t unit_id) {
+unsigned int MDC1200_encode_single_packet(void *data, const uint8_t op, const uint8_t arg, const uint16_t unit_id, const uint8_t preambleCycles) {
     unsigned int size;
     uint16_t crc;
     uint8_t *p = (uint8_t *) data;
+    const uint8_t preambleLen = (uint8_t)(preambleCycles * sizeof(mdc_preamble_cycle));
 
-    memcpy(p, mdc1200_pre_amble, sizeof(mdc1200_pre_amble));
-    p += sizeof(mdc1200_pre_amble);
+    mdcBuildPreamble(p, preambleCycles);
+    p += preambleLen;
     memcpy(p, mdc1200_sync, sizeof(mdc1200_sync));
     p += sizeof(mdc1200_sync);
 
@@ -383,7 +393,7 @@ unsigned int MDC1200_encode_single_packet(void *data, const uint8_t op, const ui
 
     size = (unsigned int) (p - (uint8_t *) data);
 
-    xor_modulation(data+sizeof(mdc1200_pre_amble), size-sizeof(mdc1200_pre_amble));
+    xor_modulation((uint8_t *)data+preambleLen, size-preambleLen);
 
     return size;
 }
@@ -394,8 +404,8 @@ unsigned int MDC1200_encode_double_packet(void *data, const uint8_t op, const ui
 	uint16_t     crc;
 	uint8_t     *p = (uint8_t *)data;
 
-	memcpy(p, mdc1200_pre_amble, sizeof(mdc1200_pre_amble));
-	p += sizeof(mdc1200_pre_amble);
+	mdcBuildPreamble(p, MDC_PAGE_PREAMBLE_CYCLES);
+	p += MDC_PAGE_PREAMBLE_CYCLES * sizeof(mdc_preamble_cycle);
 	memcpy(p, mdc1200_sync, sizeof(mdc1200_sync));
 	p += sizeof(mdc1200_sync);
 
@@ -424,19 +434,19 @@ unsigned int MDC1200_encode_double_packet(void *data, const uint8_t op, const ui
 	size = (unsigned int)(p - (uint8_t *)data);
 
 	//xor_modulation(data, size);
-	xor_modulation(data+sizeof(mdc1200_pre_amble), size-sizeof(mdc1200_pre_amble));
+	xor_modulation(data + (MDC_PAGE_PREAMBLE_CYCLES * sizeof(mdc_preamble_cycle)), size - (MDC_PAGE_PREAMBLE_CYCLES * sizeof(mdc_preamble_cycle)));
 
 	return size;
 }
 
-void TX_send_MDC1200(const uint8_t op, const uint8_t arg, const uint16_t id, const bool long_preamble)
+void TX_send_MDC1200(const uint8_t op, const uint8_t arg, const uint16_t id, const uint8_t preambleCycles)
     {
           //uint8_t  packet[42];
 			uint8_t *p = (uint8_t *) mdcout;
 
           // create the MDC1200 packet
 			memset(p,0,sizeof(mdcout));
-           const unsigned int size = MDC1200_encode_single_packet(packet, op, arg, id);
+           const unsigned int size = MDC1200_encode_single_packet(packet, op, arg, id, preambleCycles);
            //memcpy(p, mdc1200_pre, sizeof(mdc1200_pre));
            //p += sizeof(mdc1200_pre);
            memcpy(p, packet, size);
@@ -466,12 +476,15 @@ void TX_send_MDC1200_2B(const uint8_t op, const uint8_t arg, const uint16_t id1,
            mdcSendPacket();
     }
 
-void Play_roger_mdc()
+void Play_mdc_ptt_id(void)
 {
-	//char mdc_id[4];
-
-	//snprintf(mdc_id, 5, "%04x",nonVolatileSettings.MDC_ID);
-	TX_send_MDC1200(MDC1200_OP_CODE_POST_ID, 0x00, /*extractHex(mdc_id)*/nonVolatileSettings.MDC_ID, false);
+	uint8_t cycles = 1;
+	uint8_t stored = nonVolatileSettings.MDC_PREAMBLE & 0x0F;
+	if ((stored >= 1) && (stored <= (MDC_PREAMBLE_MAX_CYCLES + 1)))
+	{
+		cycles = stored - 1;
+	}
+	TX_send_MDC1200(MDC1200_OP_CODE_POST_ID, 0x00, nonVolatileSettings.MDC_ID, cycles);
 	while(mdcTxProgress == MDC_TX_IN_PROGRESS)
 	{};
 	mdcTxEnded();
@@ -600,7 +613,7 @@ void Play_Call_mdc(uint8_t op)
 			displayClearRows(0,16,0);
 			displayPrintCore(80, 24, "MDC CHECK", FONT_SIZE_3, TEXT_ALIGN_CENTER, false);
 			displayRenderRows(0,16);
-			TX_send_MDC1200(MDC1200_OP_CODE_RADIO_CHECK, 0x85, extractHex(call_id), false);
+			TX_send_MDC1200(MDC1200_OP_CODE_RADIO_CHECK, 0x85, extractHex(call_id), MDC_PAGE_PREAMBLE_CYCLES);
 			while(mdcTxProgress == MDC_TX_IN_PROGRESS)
 			{};
 			mdcTxEnded();

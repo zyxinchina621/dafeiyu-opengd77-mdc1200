@@ -136,6 +136,27 @@ menuStatus_t menuTxScreen(uiEvent_t *ev, bool isFirstRun)
 				trxSetTX();
 
 #if !defined(PLATFORM_GD77S)
+				if ((nonVolatileSettings.MDC_PTT_ID == MDC_PTT_ID_PRE) || (nonVolatileSettings.MDC_PTT_ID == MDC_PTT_ID_BOTH))
+				{
+					uint8_t preSteps = (nonVolatileSettings.MDC_PREAMBLE >> 4) & 0x0F;
+					if (preSteps > MDC_PRETIME_MAX_STEPS)
+					{
+						preSteps = MDC_PRETIME_MAX_STEPS;
+					}
+					if (preSteps > 0)
+					{
+						HRC6000SetMic(false); // keep voice muted during pre-delay
+						uint32_t preT0 = ticksGetMillis();
+						while ((ticksGetMillis() - preT0) < ((uint32_t)preSteps * 50U))
+						{
+							vTaskDelay((1 / portTICK_PERIOD_MS));
+						}
+					}
+					Play_mdc_ptt_id();
+				}
+#endif
+
+#if !defined(PLATFORM_GD77S)
 				if (isSatelliteScreen && (currentSatelliteFreqIndex == SATELLITE_APRS_FREQ))
 				{
 					// TXDelay
@@ -446,20 +467,9 @@ static void handleEvent(uiEvent_t *ev)
 
 			if (trxGetMode() == RADIO_MODE_ANALOG)
 			{
-				//if (settingsIsOptionBitSet(BIT_ROGER_TONE))			//roger tone ?
-				if(nonVolatileSettings.ROGER_TONE == 2)
+				if ((nonVolatileSettings.MDC_PTT_ID == MDC_PTT_ID_POST) || (nonVolatileSettings.MDC_PTT_ID == MDC_PTT_ID_BOTH))
 				{
-					for(uint16_t i=0;i<8;i++)
-					{
-						trxSetTone2(1200);							//ring
-						vTaskDelay((20/ portTICK_PERIOD_MS));
-						trxSetTone2(1800);
-						vTaskDelay((25/ portTICK_PERIOD_MS));
-					}
-				}
-				if(nonVolatileSettings.ROGER_TONE > 0)
-				{
-					Play_roger_mdc();
+					Play_mdc_ptt_id();
 				}
 				// In analog mode. Stop transmitting immediately
 				LedWrite(LED_RED, 0);

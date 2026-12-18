@@ -324,6 +324,12 @@ const stringsTable_t romanianLanguage =
 .show_rssi_meter		="Show R-Meter",
 .roger_tone				="Roger beep",
 .show_mdc_id		    ="MDC ID",
+.mdc_ptt_id				="MDC PTT ID",
+.mdc_preamble			="MDC Preamble",
+.mdc_pre				="Pre",
+.mdc_post				="Post",
+.mdc_both				="Both",
+.mdc_pretime				="Pre-delay",
 };
 /********************************************************************
  *

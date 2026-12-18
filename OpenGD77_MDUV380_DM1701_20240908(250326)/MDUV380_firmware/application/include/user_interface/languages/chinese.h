@@ -326,6 +326,12 @@ const stringsTable_t chineseLanguage =
 .show_rssi_meter		="\xC4\xA3\xC4\xE2\xB3\xA1\xC7\xBF\xB1\xED",//模拟场强表
 .roger_tone				="\xCA\xD5\xCE\xB2\xD2\xF4", //收尾音,
 .show_mdc_id		    ="MDC ID",
+.mdc_ptt_id				="MDC\xD0\xC5\xC1\xEE", //MDC signaling
+.mdc_preamble			="MDC\xC7\xB0\xB5\xBC", //MDC preamble
+.mdc_pre				="\xC7\xB0\xD6\xC3", //pre
+.mdc_post				="\xBA\xF3\xD6\xC3", //post
+.mdc_both				="\xC7\xB0\xBA\xF3\xD6\xC3", //both
+.mdc_pretime				="MDC\xD4\xA4\xD1\xD3\xB3\xD9", //MDC pre-delay
 };
 /********************************************************************
  *

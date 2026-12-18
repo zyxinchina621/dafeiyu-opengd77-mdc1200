@@ -50,7 +50,7 @@ extern volatile uint32_t mdcForceUnmuteUntil;
 extern volatile uint8_t mdcCallActive;
 
 void mdcBitStreamSender(void);
-void Play_roger_mdc();
+void Play_mdc_ptt_id(void);
 void Play_Call_mdc(mdc_u8_t op);
 void Read_voice_data();
 
