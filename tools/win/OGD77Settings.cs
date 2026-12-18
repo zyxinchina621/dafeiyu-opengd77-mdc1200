@@ -255,6 +255,28 @@ namespace OGD77Settings
             return n;
         }
 
+        NumericUpDown MakeDbGainField(TableLayoutPanel t, int row, int pair, string label, int off, int zero, int minDb, int maxDb)
+        {
+            NumericUpDown n = new NumericUpDown();
+            n.Minimum = minDb; n.Maximum = maxDb; n.Increment = 3;
+            Place(t, row, pair, label, n);
+            loaders.Add(delegate {
+                int raw = data[off];
+                int db = (raw - zero) * 3;
+                if (db < minDb) db = minDb;
+                if (db > maxDb) db = maxDb;
+                n.Value = db;
+            });
+            savers.Add(delegate(byte[] d) {
+                int db = (int)n.Value;
+                int raw = db / 3 + zero;
+                if (raw < 0) raw = 0;
+                if (raw > 15) raw = 15;
+                d[off] = (byte)raw;
+            });
+            return n;
+        }
+
         NumericUpDown MakeU32Field(TableLayoutPanel t, int row, int pair, string label, int off, int min, int max)
         {
             NumericUpDown n = new NumericUpDown();
@@ -395,8 +417,8 @@ namespace OGD77Settings
                 new ComboItem(0, "静音"), new ComboItem(1, "蜂鸣"), new ComboItem(2, "蜂鸣（无按键音）"),
                 new ComboItem(3, "语音提示 1"), new ComboItem(4, "语音提示 2"), new ComboItem(5, "语音提示 3") });
             MakeNumField(t, 0, 1, "蜂鸣音量分压", 72, 0, 255, false);
-            MakeNumField(t, 1, 0, "DMR 麦克风增益", 73, 0, 255, false);
-            MakeNumField(t, 1, 1, "FM 麦克风增益", 74, 0, 255, false);
+            MakeDbGainField(t, 1, 0, "DMR 麦克风增益（dB，-15~+30）", 73, 5, -15, 30);
+            MakeDbGainField(t, 1, 1, "FM 麦克风增益（dB，-12~+33）", 74, 4, -12, 33);
             MakeNumField(t, 2, 0, "VOX 阈值（0=关）", 97, 0, 255, false);
             MakeNumField(t, 2, 1, "VOX 尾音（0.5 秒单位）", 98, 0, 255, false);
             MakeNumField(t, 3, 0, "发射超时提示（×5 秒）", 71, 0, 255, false);

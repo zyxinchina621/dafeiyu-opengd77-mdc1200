@@ -214,8 +214,8 @@ def decode(data):
     for name in [
         "txPowerLevel", "txTimeoutBeepX5Secs", "beepVolumeDivider", "micGainDMR", "micGainFM",
         "backlightMode", "backLightTimeout", "displayContrast", "displayBacklightPercentage0",
-        "displayBacklightPercentage1", "displayBacklightPercentageOff", "initialMenuNumber",
-        "extendedInfosOnScreen", "txFreqLimited", "scanModePause", "scanDelay", "DMR_RxAGC",
+        "displayBacklightPercentage1", "displayBacklightPercentageOff",
+        "scanModePause", "scanDelay", "DMR_RxAGC",
         "hotspotType", "scanStepTime", "currentVFONumber", "dmrDestinationFilter", "dmrCaptureTimeout",
         "dmrCcTsFilter", "analogFilterLevel", "privateCalls", "contactDisplayPriority", "splitContact",
         "voxThreshold", "voxTailUnits", "audioPromptMode", "temperatureCalibration", "batteryCalibration",
@@ -224,6 +224,10 @@ def decode(data):
     ]:
         off, fmt = FIELDS[name]
         out.append(f"{name}={struct.unpack_from('<' + fmt, data, off)[0]}")
+    out.append(f"DMR_mic_gain={(data[73] - 5) * 3} dB (raw {data[73]})")
+    out.append(f"FM_mic_gain={(data[74] - 4) * 3} dB (raw {data[74]})")
+    out.append(f"extendedInfosOnScreen={data[82]} (0=关,1=TS,2=PWR,3=TS+PWR)")
+    out.append(f"txFreqLimited={data[83]} (0=关,1=开/旧默认业余频段,2=CPS)")
     return "\n".join(out)
 
 
@@ -237,6 +241,16 @@ def set_field(data, key, val):
         tso = struct.unpack_from("<H", data, 62)[0]
         tso = (tso & ~(0x03 << 4)) | (v << 4)
         struct.pack_into("<H", data, 62, tso)
+        return
+    if key == "mic_gain_dmr_db":
+        db = int(val, 0)
+        if db % 3 or db < -15 or db > 30: raise SystemExit("mic_gain_dmr_db 只能是 -15..30 的 3 的倍数")
+        data[73] = db // 3 + 5
+        return
+    if key == "mic_gain_fm_db":
+        db = int(val, 0)
+        if db % 3 or db < -12 or db > 33: raise SystemExit("mic_gain_fm_db 只能是 -12..33 的 3 的倍数")
+        data[74] = db // 3 + 4
         return
     if key == "mdc_ptt_id":
         m = {"off": 0, "pre": 1, "post": 2, "both": 3}
