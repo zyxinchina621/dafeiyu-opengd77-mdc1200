@@ -255,23 +255,23 @@ namespace OGD77Settings
             return n;
         }
 
-        NumericUpDown MakeDbGainField(TableLayoutPanel t, int row, int pair, string label, int off, int zero, int minDb, int maxDb)
+        NumericUpDown MakeScaledField(TableLayoutPanel t, int row, int pair, string label, int off, double offset, double mult, decimal minVal, decimal maxVal, decimal step)
         {
             NumericUpDown n = new NumericUpDown();
-            n.Minimum = minDb; n.Maximum = maxDb; n.Increment = 3;
+            n.Minimum = minVal; n.Maximum = maxVal; n.Increment = step;
+            n.DecimalPlaces = (step == Math.Truncate(step)) ? 0 : 1;
             Place(t, row, pair, label, n);
             loaders.Add(delegate {
-                int raw = data[off];
-                int db = (raw - zero) * 3;
-                if (db < minDb) db = minDb;
-                if (db > maxDb) db = maxDb;
-                n.Value = db;
+                double val = offset + ((double)data[off]) * mult;
+                if (val < (double)minVal) val = (double)minVal;
+                if (val > (double)maxVal) val = (double)maxVal;
+                n.Value = (decimal)Math.Round(val, n.DecimalPlaces);
             });
             savers.Add(delegate(byte[] d) {
-                int db = (int)n.Value;
-                int raw = db / 3 + zero;
+                double val = (double)n.Value;
+                int raw = (int)Math.Round((val - offset) / mult);
                 if (raw < 0) raw = 0;
-                if (raw > 15) raw = 15;
+                if (raw > 255) raw = 255;
                 d[off] = (byte)raw;
             });
             return n;
@@ -416,12 +416,12 @@ namespace OGD77Settings
             MakeEnumField(t, 0, 0, "音频提示模式", 99, new ComboItem[] {
                 new ComboItem(0, "静音"), new ComboItem(1, "蜂鸣"), new ComboItem(2, "蜂鸣（无按键音）"),
                 new ComboItem(3, "语音提示 1"), new ComboItem(4, "语音提示 2"), new ComboItem(5, "语音提示 3") });
-            MakeNumField(t, 0, 1, "蜂鸣音量分压", 72, 0, 255, false);
-            MakeDbGainField(t, 1, 0, "DMR 麦克风增益（dB，-15~+30）", 73, 5, -15, 30);
-            MakeDbGainField(t, 1, 1, "FM 麦克风增益（dB，-12~+33）", 74, 4, -12, 33);
-            MakeNumField(t, 2, 0, "VOX 阈值（0=关）", 97, 0, 255, false);
-            MakeNumField(t, 2, 1, "VOX 尾音（0.5 秒单位）", 98, 0, 255, false);
-            MakeNumField(t, 3, 0, "发射超时提示（×5 秒）", 71, 0, 255, false);
+            MakeScaledField(t, 0, 1, "蜂鸣音量（dB）", 72, 6, -3, -24, 6, 3);
+            MakeScaledField(t, 1, 0, "DMR 麦克风增益（dB）", 73, -15, 3, -15, 30, 3);
+            MakeScaledField(t, 1, 1, "FM 麦克风增益（dB）", 74, -12, 3, -12, 33, 3);
+            MakeNumField(t, 2, 0, "VOX 阈值（0=关，3~30）", 97, 0, 30, false);
+            MakeScaledField(t, 2, 1, "VOX 尾音（秒，0.5~5.0）", 98, 0, 0.5, 0.5m, 5.0m, 0.5m);
+            MakeScaledField(t, 3, 0, "发射超时提示（秒，0=关）", 71, 0, 5, 0m, 20m, 5m);
             return y;
         }
 
@@ -452,16 +452,24 @@ namespace OGD77Settings
             TableLayoutPanel t = MakeGrid(g, 5);
             MakeEnumField(t, 0, 0, "DMR 目标过滤", 90, new ComboItem[] {
                 new ComboItem(0, "无"), new ComboItem(1, "仅 TG"), new ComboItem(2, "仅私有呼叫/DC"), new ComboItem(3, "接收组") });
-            MakeNumField(t, 0, 1, "DMR 捕获超时（dmrCaptureTimeout）", 91, 0, 255, false);
+            MakeNumField(t, 0, 1, "DMR 捕获超时（秒，2~90）", 91, 2, 90, false);
             MakeEnumField(t, 1, 0, "CC/TS 过滤", 92, new ComboItem[] {
                 new ComboItem(0, "无"), new ComboItem(1, "仅 CC"), new ComboItem(2, "仅 TS"), new ComboItem(3, "CC + TS") });
             MakeEnumField(t, 1, 1, "模拟过滤", 93, new ComboItem[] {
                 new ComboItem(0, "无"), new ComboItem(1, "CSS/亚音") });
-            MakeNumField(t, 2, 0, "私有呼叫 privateCalls", 94, 0, 255, false);
-            MakeNumField(t, 2, 1, "联系人显示优先级", 95, 0, 255, false);
-            MakeNumField(t, 3, 0, "拆分联系人 splitContact", 96, 0, 255, false);
-            MakeNumField(t, 3, 1, "DMR Rx AGC", 86, 0, 255, false);
-            MakeNumField(t, 4, 0, "热点类型 hotspotType", 87, 0, 255, false);
+            MakeEnumField(t, 2, 0, "私有呼叫 privateCalls", 94, new ComboItem[] {
+                new ComboItem(0, "关"), new ComboItem(1, "开"), new ComboItem(2, "仅 PTT") });
+            MakeEnumField(t, 2, 1, "联系人显示优先级", 95, new ComboItem[] {
+                new ComboItem(0, "Ct/DB/TA"), new ComboItem(1, "DB/Ct/TA"),
+                new ComboItem(2, "TA/Ct/DB"), new ComboItem(3, "TA/DB/Ct") });
+            MakeEnumField(t, 3, 0, "联系人拆分方式 splitContact", 96, new ComboItem[] {
+                new ComboItem(0, "仅单行"), new ComboItem(1, "两行"), new ComboItem(2, "自动") });
+            ComboItem[] agcItems = new ComboItem[9];
+            agcItems[0] = new ComboItem(0, "关");
+            for (int i = 1; i <= 8; i++) agcItems[i] = new ComboItem(i, ((i - 1) * 3) + " dB");
+            MakeEnumField(t, 3, 1, "DMR 接收 AGC（dB）", 86, agcItems);
+            MakeEnumField(t, 4, 0, "热点类型 hotspotType", 87, new ComboItem[] {
+                new ComboItem(0, "关"), new ComboItem(1, "MMDVM"), new ComboItem(2, "BlueDV") });
             return y;
         }
 
@@ -469,29 +477,61 @@ namespace OGD77Settings
         {
             GroupBox g = MakeGroup(page, "扫描 / 省电 / 其他", ref y, 194);
             TableLayoutPanel t = MakeGrid(g, 5);
-            MakeNumField(t, 0, 0, "扫描模式暂停", 84, 0, 255, false);
-            MakeNumField(t, 0, 1, "扫描延迟", 85, 0, 255, false);
-            MakeNumField(t, 1, 0, "扫描步进", 88, 0, 255, false);
+            MakeEnumField(t, 0, 0, "扫描暂停模式", 84, new ComboItem[] {
+                new ComboItem(0, "保持 (Hold)"), new ComboItem(1, "暂停 (Pause)"), new ComboItem(2, "停止 (Stop)") });
+            MakeNumField(t, 0, 1, "扫描延迟（秒，1~30）", 85, 1, 30, false);
+            MakeScaledField(t, 1, 0, "扫描步进（ms，30 + 档×30）", 88, 30, 30, 30m, 480m, 30m);
             MakeNumField(t, 1, 1, "省电等级 ecoLevel (0-5)", 105, 0, 5, false);
-            MakeNumField(t, 2, 0, "自动关机 apo（档位）", 106, 0, 255, false);
-            MakeNumField(t, 2, 1, "自动锁定（分钟）", 109, 0, 255, false);
-            MakeNumField(t, 3, 0, "键盘长按计时", 107, 0, 255, false);
-            MakeNumField(t, 3, 1, "键盘重复计时", 108, 0, 255, false);
-            MakeNumField(t, 4, 0, "GPS 模式", 110, 0, 255, false);
-            MakeNumField(t, 4, 1, "时区（UTC=64，加 128=标志位）", 12, 0, 255, false);
+            MakeEnumField(t, 2, 0, "自动关机 APO（分钟）", 106, new ComboItem[] {
+                new ComboItem(0, "关"), new ComboItem(1, "30 分钟"), new ComboItem(2, "60 分钟"),
+                new ComboItem(3, "90 分钟"), new ComboItem(4, "120 分钟"), new ComboItem(6, "180 分钟") });
+            MakeScaledField(t, 2, 1, "自动锁定（分钟，0=关）", 109, 0, 0.5, 0m, 15m, 0.5m);
+            MakeScaledField(t, 3, 0, "键盘长按计时（秒）", 107, 0, 0.1, 0m, 9.0m, 0.1m);
+            MakeScaledField(t, 3, 1, "键盘重复计时（秒）", 108, 0, 0.1, 0m, 9.0m, 0.1m);
+            MakeEnumField(t, 4, 0, "GPS 模式", 110, new ComboItem[] {
+                new ComboItem(0, "无 GPS / 未检测到"), new ComboItem(1, "关"), new ComboItem(2, "开"),
+                new ComboItem(3, "开 + NMEA"), new ComboItem(4, "开 + 记录日志") });
+            MakeNumField(t, 4, 1, "时区码（UTC=64；加 128=本地标志）", 12, 0, 255, false);
             return y;
         }
 
         int AddOtherGroup(TabPage page, int y)
         {
-            GroupBox g = MakeGroup(page, "静噪 / 发射 / 其他", ref y, 164);
+            GroupBox g = MakeGroup(page, "静噪 / 发射 / 提示音", ref y, 164);
             TableLayoutPanel t = MakeGrid(g, 4);
             MakeNumField(t, 0, 0, "静噪 VHF", 102, 0, 255, false);
             MakeNumField(t, 0, 1, "静噪 200M", 103, 0, 255, false);
             MakeNumField(t, 1, 0, "静噪 UHF", 104, 0, 255, false);
-            MakeNumField(t, 1, 1, "发射功率等级 txPowerLevel", 70, 0, 255, false);
-            MakeNumField(t, 2, 1, "提示音选项 beepOptions", 13, 0, 255, false);
-            MakeU32Field(t, 3, 0, "覆盖 TG/PC（overrideTG，0=无）", 16, 0, 0x3FFFFFF);
+            MakeEnumField(t, 1, 1, "发射功率档位", 70, new ComboItem[] {
+                new ComboItem(0, "50 mW"), new ComboItem(1, "250 mW"), new ComboItem(2, "500 mW"),
+                new ComboItem(3, "750 mW"), new ComboItem(4, "1 W"), new ComboItem(5, "2 W"),
+                new ComboItem(6, "3 W"), new ComboItem(7, "5 W"), new ComboItem(8, "10 W"),
+                new ComboItem(9, "自定义 userPower") });
+
+            ComboBox cbTx = MakeCombo();
+            cbTx.Items.Add(new ComboItem(0, "无")); cbTx.Items.Add(new ComboItem(1, "开始")); cbTx.Items.Add(new ComboItem(2, "结束")); cbTx.Items.Add(new ComboItem(3, "开始+结束"));
+            Place(t, 2, 0, "发射提示音（DMR TX）", cbTx);
+            ComboBox cbRx = MakeCombo();
+            cbRx.Items.Add(new ComboItem(0, "无")); cbRx.Items.Add(new ComboItem(1, "载波")); cbRx.Items.Add(new ComboItem(2, "讲话")); cbRx.Items.Add(new ComboItem(3, "载波+讲话"));
+            Place(t, 2, 1, "接收提示音（RX）", cbRx);
+            ComboBox cbTb = MakeCombo();
+            cbTb.Items.Add(new ComboItem(0, "仅结束")); cbTb.Items.Add(new ComboItem(1, "开始+结束"));
+            Place(t, 3, 0, "讲话开始提示音（talker begin）", cbTb);
+            loaders.Add(delegate {
+                int opts = data[13];
+                cbTx.SelectedIndex = opts & 3;
+                cbRx.SelectedIndex = (opts >> 2) & 3;
+                cbTb.SelectedIndex = (opts >> 4) & 1;
+            });
+            savers.Add(delegate(byte[] d) {
+                int opts = d[13] & ~0x1F;
+                if (cbTx.SelectedIndex >= 0) opts |= cbTx.SelectedIndex & 3;
+                if (cbRx.SelectedIndex >= 0) opts |= (cbRx.SelectedIndex & 3) << 2;
+                if (cbTb.SelectedIndex >= 0) opts |= (cbTb.SelectedIndex & 1) << 4;
+                d[13] = (byte)opts;
+            });
+            t.SetColumnSpan(cbTb, 1);
+            MakeU32Field(t, 3, 1, "覆盖 TG/PC（overrideTG，0=无）", 16, 0, 0x3FFFFFF);
             return y;
         }
 
@@ -827,6 +867,18 @@ namespace OGD77Settings
             finally { Cursor = Cursors.Default; }
         }
 
+        public void LoadBackupPath(string path)
+        {
+            byte[] d = File.ReadAllBytes(path);
+            if (d.Length != SETTINGS_LEN) throw new Exception("文件长度不是 " + SETTINGS_LEN + " 字节（实际 " + d.Length + "）");
+            if (BitConverter.ToUInt32(d, 0) != 0x477B) throw new Exception("文件 magic 不是 0x477B，不是 OpenGD77 设置备份");
+            data = d;
+            originalData = (byte[])d.Clone();
+            SetEditingEnabled(true);
+            ApplyToControls();
+            UpdateStatus("已打开备份：" + path + "（未写入；改完点“写入手台”才生效）");
+        }
+
         void DoBackup()
         {
             if (originalData == null) return;
@@ -850,14 +902,7 @@ namespace OGD77Settings
             {
                 try
                 {
-                    byte[] d = File.ReadAllBytes(ofd.FileName);
-                    if (d.Length != SETTINGS_LEN) throw new Exception("文件长度不是 " + SETTINGS_LEN + " 字节（实际 " + d.Length + "）");
-                    if (BitConverter.ToUInt32(d, 0) != 0x477B) throw new Exception("文件 magic 不是 0x477B，不是 OpenGD77 设置备份");
-                    data = d;
-                    originalData = (byte[])d.Clone();
-                    SetEditingEnabled(true);
-                    ApplyToControls();
-                    UpdateStatus("已打开备份：" + ofd.FileName + "（未写入；改完点“写入手台”才生效）");
+                    LoadBackupPath(ofd.FileName);
                 }
                 catch (Exception ex)
                 {
@@ -867,11 +912,17 @@ namespace OGD77Settings
         }
 
         [STAThread]
-        public static void Main()
+        public static void Main(string[] args)
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new MainForm());
+            MainForm f = new MainForm();
+            if (args.Length > 0 && File.Exists(args[0]))
+            {
+                try { f.LoadBackupPath(args[0]); }
+                catch (Exception ex) { MessageBox.Show(ex.Message, "打开备份失败", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            }
+            Application.Run(f);
         }
     }
 }
