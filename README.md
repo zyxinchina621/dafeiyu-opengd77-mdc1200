@@ -1,8 +1,8 @@
-# 大肥鱼 · OpenGD77 定制套件（MD-UV390 10W Plus 中文版）
+# OpenGD77 定制套件（MD-UV390 10W Plus 中文版）
 
 基于 OpenGD77 汉化源码 `OpenGD77_MDUV380_DM1701_20240908(250326)` 的修改分支 + Windows 端配套工具。面向 **TYT MD-UV390 10W Plus**（`PLATFORM_MDUV380` + `PLATFORM_VARIANT_UV380_PLUS_10W` + `MDUV390_PLUS_BLACKLIGHT` + `LANGUAGE_BUILD_CHINESE`），其它平台/机型未验证。
 
-> 「大肥鱼」= 代码/调试/构建的 AI 助手（Hermes）；电台实操、实测与需求来自 BG7JZI。
+> 代码/调试/构建：大肥鱼（Hermes，AI 助手）；电台实操、实测与需求：项目作者。
 
 ## 这套东西包含什么
 
@@ -88,4 +88,4 @@ make -f Makefile.build -j$(nproc)   # 产出 build/MDUV380_FW_CHN_10W_PLUS.bin
 
 - 原 OpenGD77 源码遵循其非商业许可（见 `OpenGD77_MDUV380_DM1701_20240908(250326)/license.txt`）：禁止商业用途。
 - `OpenGD77CPS_fixed.exe` 是在 OpenGD77CPS E2026.05.26.01 基础上做本地补丁，原 CPS 版权/许可归原作者；补丁源码在 `tools/cps/patch/`。
-- 修改：大肥鱼（Hermes，AI 助手，主刀代码/调试/构建）；需求提出、对讲机实操与测试：BG7JZI（zyxinchina621）。仅供业余无线电非商业使用；刷机/改频有风险，后果自负；请遵守当地无线电法规。
+- 修改：大肥鱼（Hermes，AI 助手）；需求提出、对讲机实操与测试：项目作者。仅供业余无线电非商业使用；刷机/改频有风险，后果自负；请遵守当地无线电法规。
