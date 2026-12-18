@@ -58,6 +58,13 @@ python3 tools/run_loader.py -f out.bin -m MD-UV380 -s "MD9600-CSV(2571V5)-V26.45
 
 （`-m` 的模型列表：MD-9600 / MD-UV380 / DM-1701 / MD-2017 / MD-380；MD-UV390 10W Plus 属 MD-UV380 平台，别写成 MD-380。）
 
+## 电脑端设置编辑器（不走 CPS）
+
+- `tools/ogd77_settings.py`：WSL 命令行版（通过 Windows PowerShell 访问 COM 口），`show` / `backup` / `restore` / `set`（支持 MDC 三项、时隙覆盖、声音/显示/DMR/扫描等字段，见脚本 `FIELDS`）。配套 `tools/ogd77_serial.ps1`。
+- `tools/win/OGD77Settings.exe`：Windows 图形界面版（C# WinForms，.NET Framework 4 自带，单文件 28 KB），源码 `tools/win/OGD77Settings.cs`，`build.ps1` 一键重编。
+  功能：选择串口 → 读取手台 / 写入手台（自动按扇区读改写并回读校验，写完发 `C 6 1` 复位）、备份/打开设置文件；编辑 MDC 信令/前导/预延迟、时隙覆盖、声音/显示/DMR/扫描/省电等设置以及高级位标志。
+  原理：`nonVolatileSettings` 位于 flash `0x604B`（`settingsStruct_t` 112 字节，扇区 6），CPS 的 `备份设置数据` 在中文版里未实现；固件 `usb_com.c` 支持 `R` 读 / `X` 扇区写 / `C 6 1` 不复位保存直接重启。
+
 ## 许可 / 免责
 
 - 原 OpenGD77 源码遵循其非商业许可（见 `license.txt` 与 `license.txt` in firmware folder）：禁止商业用途。
