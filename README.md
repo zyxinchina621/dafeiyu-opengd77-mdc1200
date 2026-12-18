@@ -3,7 +3,6 @@
 基于 OpenGD77 汉化源码 `OpenGD77_MDUV380_DM1701_20240908(250326)` 的修改分支 + Windows 端配套工具。面向 **TYT MD-UV390 10W Plus**（`PLATFORM_MDUV380` + `PLATFORM_VARIANT_UV380_PLUS_10W` + `MDUV390_PLUS_BLACKLIGHT` + `LANGUAGE_BUILD_CHINESE`），其它平台/机型未验证。
 
 > 「大肥鱼」= 代码/调试/构建的 AI 助手（Hermes）；电台实操、实测与需求来自 BG7JZI。
-> 本仓库不包含任何救援队/内部频率表、码盘或联系人数据；请勿把内部资料提交到公开仓库。
 
 ## 这套东西包含什么
 

@@ -18,7 +18,7 @@
 
 ## 便携版（推荐）
 
-Release 附件 `OpenGD77CPS_fixed_portable.zip` 是完整便携版：解压到任意目录，双击 `OpenGD77CPS_fixed_portable\OpenGD77CPS.exe` 即可运行，**不需要先装原版 CPS**（Windows 10/11 自带 .NET Framework 4.8；首次运行 SmartScreen 选「更多信息」→「仍要运行」）。压缩包包含 `Language/`、DLL 和 `使用说明.txt`，不含任何个人码盘/频率表；解压后 CPS 的「新建/打开」会使用自己的空白模板。
+Release 附件 `OpenGD77CPS_fixed_portable.zip` 是完整便携版：解压到任意目录，双击 `OpenGD77CPS_fixed_portable\OpenGD77CPS.exe` 即可运行，**不需要先装原版 CPS**（Windows 10/11 自带 .NET Framework 4.8；首次运行 SmartScreen 选「更多信息」→「仍要运行」）。压缩包包含 `Language/`、DLL 和 `使用说明.txt`；解压后 CPS 的「新建/打开」会使用自己的空白模板。
 
 ## 单文件替换
 
