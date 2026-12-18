@@ -412,8 +412,12 @@ namespace OGD77Settings
             MakeNumField(t, 1, 1, "背光亮度（日间 %）", 78, 0, 100, true);
             MakeNumField(t, 2, 0, "背光亮度（夜间 %）", 79, 0, 100, true);
             MakeNumField(t, 2, 1, "背光关闭时亮度 %", 80, 0, 100, true);
-            MakeNumField(t, 3, 0, "扩展信息显示", 82, 0, 255, false);
-            MakeNumField(t, 3, 1, "发射频率限制", 83, 0, 255, false);
+            MakeEnumField(t, 3, 0, "扩展信息显示", 82, new ComboItem[] {
+                new ComboItem(0, "关"), new ComboItem(1, "显示时隙 (TS)"),
+                new ComboItem(2, "显示功率 (PWR)"), new ComboItem(3, "时隙+功率都显示") });
+            MakeEnumField(t, 3, 1, "发射频率限制（频段限制）", 83, new ComboItem[] {
+                new ComboItem(0, "关（不限制）"), new ComboItem(1, "开（旧默认业余频段）"),
+                new ComboItem(2, "CPS（用 CPS 里的频率范围）") });
             return y;
         }
 
