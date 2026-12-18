@@ -456,28 +456,27 @@ namespace OGD77Settings
 
         void AddBitsGroup(TabPage page, int y)
         {
-            int[] bits = { 0, 1, 2, 3, 4, 5, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 25 };
+            int[] bits = { 0, 1, 3, 4, 5, 6, 7, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 25 };
             string[] labels = {
-                "0  开机自动扫描 (SCAN_ON_BOOT_ENABLED)",
-                "1  语音提示占用存储 (VOICE_PROMPT_MEMORY_ENABLED)",
-                "2  时隙锁 (TIMESLOT_LOCK)",
-                "3  VOX 启用 (VOX_ENABLED)",
-                "4  设置已更新 (SETTINGS_UPDATED)",
-                "5  反色显示 (INVERSE_VIDEO)",
-                "7  SAT_REVERSE",
-                "8  SAT_AUTO",
-                "9  卫星手动/自动 (SATELLITE_MANUAL_AUTO)",
-                "12 DMR 忽略 CRC (DMR_CRC_IGNORED)",
-                "13 发射时自动关机 (APO_WITH_RF)",
-                "14 开机密码保护 (SAFE_POWER_ON)",
+                "0  屏幕反色 (INVERSE_VIDEO)",
+                "1  PTT 保持 (PTT_LATCH)：按一下持续发射，再按停止",
+                "3  顶部显示电池电压 (BATTERY_VOLTAGE_IN_HEADER)",
+                "4  设置已更新提示 (SETTINGS_UPDATED)：内部标志，别动",
+                "5  VFO 收发频率锁定 (TX_RX_FREQ_LOCK)：勾选=改接收频率时发射不跟着变",
+                "6  关闭所有 LED (ALL_LEDS_DISABLED)",
+                "7  开机自动扫描 (SCAN_ON_BOOT_ENABLED)",
+                "9  卫星手动/自动 (SATELLITE_MANUAL_AUTO)：勾选=自动",
+                "12 忽略 DMR CRC (DMR_CRC_IGNORED)：勾选=不校验语音 CRC",
+                "13 自动关机+射频 (APO_WITH_RF)：收发/射频活动也重置自动关机计时",
+                "14 安全开机 (SAFE_POWER_ON)：开机必须按住 SK1，否则关机",
                 "15 自动夜间模式 (AUTO_NIGHT)",
-                "16 自动夜间覆盖 (AUTO_NIGHT_OVERRIDE)",
-                "17 自动夜间白天 (AUTO_NIGHT_DAYTIME)",
-                "18 可视音量 (VISUAL_VOLUME)",
-                "19 第二语言 (SECONDARY_LANGUAGE)",
-                "20 频道按距离排序",
-                "21 显示频道距离",
-                "25 显示 RSSI 表"
+                "16 自动夜间覆盖 (AUTO_NIGHT_OVERRIDE)：运行状态位，别手动改",
+                "17 自动夜间白天 (AUTO_NIGHT_DAYTIME)：运行状态位，别手动改",
+                "18 可视音量 (VISUAL_VOLUME)：调音量时显示音量条",
+                "19 第二语言 (SECONDARY_LANGUAGE)：中文固件里勾选=中文，不勾=English",
+                "20 距离排序 (SORT_CHANNEL_DISTANCE)",
+                "21 显示距离 (DISPLAY_CHANNEL_DISTANCE)",
+                "25 模拟场强表 (DISPLAY_RSSI_METER)"
             };
             GroupBox g = MakeGroup(page, "高级：bitfieldOptions 位标志（不知道含义的不要动）", ref y, 28 + bits.Length * 24 + 55);
             bitNumbers = bits;
