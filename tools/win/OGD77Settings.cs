@@ -194,10 +194,12 @@ namespace OGD77Settings
                 Label l = new Label();
                 l.Text = label;
                 l.TextAlign = ContentAlignment.MiddleLeft;
-                l.Dock = DockStyle.Fill;
+                l.AutoSize = true;
+                l.Anchor = AnchorStyles.Left;
                 t.Controls.Add(l, col, row);
             }
-            ctl.Dock = DockStyle.Fill;
+            ctl.Dock = DockStyle.None;
+            ctl.Anchor = AnchorStyles.Left | AnchorStyles.Right;
             t.Controls.Add(ctl, col + 1, row);
         }
 
@@ -265,8 +267,8 @@ namespace OGD77Settings
 
         int AddMdcGroup(TabPage page, int y)
         {
-            GroupBox g = MakeGroup(page, "MDC1200 信令（GP338 风格）", ref y, 172);
-            TableLayoutPanel t = MakeGrid(g, 4);
+            GroupBox g = MakeGroup(page, "MDC1200 信令（GP338 风格）", ref y, 140);
+            TableLayoutPanel t = MakeGrid(g, 3);
 
             MakeEnumField(t, 0, 0, "MDC 信令（发送时机）", 66, new ComboItem[] {
                 new ComboItem(0, "关"), new ComboItem(1, "前置"), new ComboItem(2, "后置"), new ComboItem(3, "前后置") });
@@ -298,7 +300,7 @@ namespace OGD77Settings
 
             lblCyclesHint = new Label();
             lblCyclesHint.Text = "0=无前导，1=原版 47ms，4=187ms，8=373ms";
-            lblCyclesHint.AutoSize = false;
+            lblCyclesHint.AutoSize = true;
             lblCyclesHint.TextAlign = ContentAlignment.MiddleLeft;
             Place(t, 2, 0, null, lblCyclesHint);
             t.SetColumnSpan(lblCyclesHint, 3);
@@ -325,7 +327,7 @@ namespace OGD77Settings
 
         int AddTsGroup(TabPage page, int y)
         {
-            GroupBox g = MakeGroup(page, "时隙覆盖（tsManualOverride；0=不覆盖，1=用 TS1，2=用 TS2）", ref y, 92);
+            GroupBox g = MakeGroup(page, "时隙覆盖（tsManualOverride；0=不覆盖，1=用 TS1，2=用 TS2）", ref y, 104);
             TableLayoutPanel t = MakeGrid(g, 2);
             ComboBox[] cbs = new ComboBox[3];
             string[] names = { "信道模式", "VFO A", "VFO B" };
@@ -354,9 +356,10 @@ namespace OGD77Settings
             for (int ch = 0; ch < 3; ch++)
             {
                 int col = ch * 2;
-                Label l = new Label(); l.Text = names[ch]; l.TextAlign = ContentAlignment.MiddleLeft; l.Dock = DockStyle.Fill;
+                Label l = new Label(); l.Text = names[ch]; l.TextAlign = ContentAlignment.MiddleLeft; l.AutoSize = true; l.Anchor = AnchorStyles.Left;
                 t.Controls.Add(l, col, 0);
-                cbs[ch].Dock = DockStyle.Fill;
+                cbs[ch].Dock = DockStyle.None;
+                cbs[ch].Anchor = AnchorStyles.Left | AnchorStyles.Right;
                 t.Controls.Add(cbs[ch], col + 1, 0);
             }
             Label hint = new Label();
@@ -386,7 +389,7 @@ namespace OGD77Settings
 
         int AddSoundGroup(TabPage page, int y)
         {
-            GroupBox g = MakeGroup(page, "声音 / 提示音", ref y, 156);
+            GroupBox g = MakeGroup(page, "声音 / 提示音", ref y, 164);
             TableLayoutPanel t = MakeGrid(g, 4);
             MakeEnumField(t, 0, 0, "音频提示模式", 99, new ComboItem[] {
                 new ComboItem(0, "静音"), new ComboItem(1, "蜂鸣"), new ComboItem(2, "蜂鸣（无按键音）"),
@@ -402,8 +405,8 @@ namespace OGD77Settings
 
         int AddDisplayGroup(TabPage page, int y)
         {
-            GroupBox g = MakeGroup(page, "显示 / 背光", ref y, 172);
-            TableLayoutPanel t = MakeGrid(g, 5);
+            GroupBox g = MakeGroup(page, "显示 / 背光", ref y, 164);
+            TableLayoutPanel t = MakeGrid(g, 4);
             MakeEnumField(t, 0, 0, "背光模式", 75, new ComboItem[] {
                 new ComboItem(0, "自动"), new ComboItem(1, "跟随静噪"), new ComboItem(2, "手动"),
                 new ComboItem(3, "按键点亮"), new ComboItem(4, "关闭") });
@@ -423,7 +426,7 @@ namespace OGD77Settings
 
         int AddDmrGroup(TabPage page, int y)
         {
-            GroupBox g = MakeGroup(page, "DMR 设置", ref y, 188);
+            GroupBox g = MakeGroup(page, "DMR 设置", ref y, 194);
             TableLayoutPanel t = MakeGrid(g, 5);
             MakeEnumField(t, 0, 0, "DMR 目标过滤", 90, new ComboItem[] {
                 new ComboItem(0, "无"), new ComboItem(1, "仅 TG"), new ComboItem(2, "仅私有呼叫/DC"), new ComboItem(3, "接收组") });
@@ -442,7 +445,7 @@ namespace OGD77Settings
 
         int AddScanGroup(TabPage page, int y)
         {
-            GroupBox g = MakeGroup(page, "扫描 / 省电 / 其他", ref y, 188);
+            GroupBox g = MakeGroup(page, "扫描 / 省电 / 其他", ref y, 194);
             TableLayoutPanel t = MakeGrid(g, 5);
             MakeNumField(t, 0, 0, "扫描模式暂停", 84, 0, 255, false);
             MakeNumField(t, 0, 1, "扫描延迟", 85, 0, 255, false);
@@ -459,7 +462,7 @@ namespace OGD77Settings
 
         int AddOtherGroup(TabPage page, int y)
         {
-            GroupBox g = MakeGroup(page, "静噪 / 发射 / 其他", ref y, 156);
+            GroupBox g = MakeGroup(page, "静噪 / 发射 / 其他", ref y, 164);
             TableLayoutPanel t = MakeGrid(g, 4);
             MakeNumField(t, 0, 0, "静噪 VHF", 102, 0, 255, false);
             MakeNumField(t, 0, 1, "静噪 200M", 103, 0, 255, false);
