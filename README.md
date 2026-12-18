@@ -1,71 +1,92 @@
-# 大肥鱼的 MDC1200 信令增强版 OpenGD77
+# 大肥鱼 · OpenGD77 定制套件（MD-UV390 10W Plus 中文版）
 
-基于 OpenGD77 汉化源码 `OpenGD77_MDUV380_DM1701_20240908(250326)`（TYT MD-UV390 PLUS 10W 中文版）的修改分支。
+基于 OpenGD77 汉化源码 `OpenGD77_MDUV380_DM1701_20240908(250326)` 的修改分支 + Windows 端配套工具。面向 **TYT MD-UV390 10W Plus**（`PLATFORM_MDUV380` + `PLATFORM_VARIANT_UV380_PLUS_10W` + `MDUV390_PLUS_BLACKLIGHT` + `LANGUAGE_BUILD_CHINESE`），其它平台/机型未验证。
 
-> 「大肥鱼」= 负责写代码/调试/构建的 AI 助手（Hermes）；电台实操、实测与需求来自 BG7JZI。
+> 「大肥鱼」= 代码/调试/构建的 AI 助手（Hermes）；电台实操、实测与需求来自 BG7JZI。
+> 本仓库不包含任何救援队/内部频率表、码盘或联系人数据；请勿把内部资料提交到公开仓库。
 
-- `main`：zip 原始源码，原样未改
-- `mdc1200`：本分支 —— MDC1200 page（Call Alert）/ 选呼（Voice SelCall）增强 + 两处编译相关修复
+## 这套东西包含什么
 
-> 仅适用于 TYT MD-UV390 10W Plus（`PLATFORM_MDUV380` + `PLATFORM_VARIANT_UV380_PLUS_10W` + `MDUV390_PLUS_BLACKLIGHT` + `LANGUAGE_BUILD_CHINESE`）的汉化版源码；其他平台/机型未验证。
+| 目录/文件 | 说明 |
+|---|---|
+| `firmware/` | 已编译固件（推荐最新 `..._Service_DCS036.bin`）+ md5 说明 |
+| `tools/cps/OpenGD77CPS_fixed.exe` | 修复版 OpenGD77 CPS（CSV 中文导入 + 亚音表含 D036N/I） |
+| `tools/cps/patch/` | CPS exe 的 dnlib 补丁源码（可复现） |
+| `tools/win/OGD77Settings.exe` + `.cs` | Windows 图形设置编辑器（直接读/写手台设置区 + 备份/恢复） |
+| `tools/ogd77_settings.py` + `ogd77_serial.ps1` | 命令行版设置读写工具 |
+| `tools/run_loader.py` + `loader.py` | DFU 刷机脚本 |
+| `docs/` | 刷机说明、CPS 修复/CSV 说明 |
+| `OpenGD77_MDUV380_DM1701_20240908(250326)/` | 修改后的固件源码 |
 
-## 功能改动（模拟信道 · MDC1200）
+## 固件改动
 
-1. **page（Call Alert）增强**
-   - 发送 page 自动重发 3 次（屏幕 `MDC CALL 1/3`、`2/3`、`3/3`），每次发完切回接收等 ACK 1.5 秒
-   - 收到 ACK 显示 `ACK OK + ID`，3 次都没收到显示 `NO ACK`
-   - 同时识别摩托罗拉单包 `opcode 0x03` ACK 与双包 `0x35 / A0 00` ACK
-   - 收到发给自己的 page（被叫 ID == 本机 `MDC_ID`）：响铃 + 自动回 ACK + 通知常驻（按任意键清除，像未接来电）
-   - 不是发给自己的 CALL 一律忽略（不回 ACK）
-2. **选呼（Voice SelCall / 单呼，`ex1=0x80 ex2=0x15`）**
-   - 发：模拟信道按 `#` 进 DTMF 数字输入，输满 4 位被叫 ID 后**直接按住 PTT** → 屏显 `MDC SEL` → 发选呼帧 → 保持 PTT 继续语音发射
-   - 收：被叫 ID == 本机 `MDC_ID` 时显示「单呼」+ 响铃、**不回 ACK**；并强制打开接收音频直到载波消失（对齐摩托的「单呼解除静音」，绕过接收亚音校验）
-   - 与 Call Alert（0x0d / 0x05 子类型）分开处理
-3. **GP338 风格 MDC 发射设置（声音设置菜单）**
-   - **MDC 信令**：关 / 前置 / 后置 / 前后置（PTT ID 发送时机；前置 = 按 PTT 后先发 MDC 再打开话筒）
-   - **MDC 前导**：0–8（每档 1 个周期 = 7 字节两音方波 `00 00 00 00 FF FF FF` ≈ 47 ms；0 = 无前导，1 = 原版 7 字节，4 = 28 字节）
-   - **MDC 预延迟**：0–500 ms（每档 50 ms，仅「前置/前后置」生效；按下 PTT 后先静音等待再发信令，对应摩托 CPS 的 Pretime）
-   - 寻呼 / 单呼 / 选呼 / RADIO CHECK 固定使用 28 字节（4 周期）前导，不受以上三项影响
-   - 旧 `ROGER_TONE`（MDC-1 / MDC-2 / MDC-1L / MDC-2L）设置自动迁移：前者 → 后置 + 1 周期，带 L 的 → 后置 + 4 周期；铃声档已删除
+### 1. MDC1200 信令增强（模拟信道）
+- **page（Call Alert）**：发送重试 3 次并按 1.5 秒等 ACK，显示 `ACK OK + ID` / `NO ACK`；被叫 ID == 本机 `MDC_ID` 时响铃 + 自动回 ACK + 常驻通知；非本机 CALL 忽略。
+- **选呼（Voice SelCall）**：模拟信道按 `#` 输入 4 位 ID 后按住 PTT 发选呼帧并继续语音；被叫时响铃并自动解除静音（绕过接收亚音，直到载波消失）。
+- **GP338 风格 MDC 发射设置**（声音设置菜单）：
+  - `MDC 信令`：关 / 前置 / 后置 / 前后置
+  - `MDC 前导`：0–8 周期（每周期 = 7 字节两音前导 ≈47 ms）
+  - `MDC 预延迟`：0–500 ms（50 ms/档，仅前置/前后置生效）
+- 寻呼 / 单呼 / 选呼 / RADIO CHECK 固定 28 字节（4 周期）前导。
 
-## 修复的两个坑
+### 2. 隐藏校准入口 + 服务模式
+- 普通设置菜单不显示「校准」（工厂 RF 校准数据：功率 DAC、参考晶振等）。
+- **服务模式**：关机后按住 `SK1 + SK2` 再开机 → 直接进入校准菜单；红键返回正常界面。
+- 单按 `SK2` 开机仍恢复默认设置（`SK1+SK2` 不会触发复位）。
 
-1. **`.ccmram` 上电未初始化**（启动文件只拷 `.data`、清 `.bss`，`.ccmram` 虽 `AT>FLASH` 有初值但没代码拷进 CCMRAM）
-   - `STM32F405VGTX_FLASH.ld`：`.ccmram` 前加 `_siccmram = LOADADDR(.ccmram);`
-   - `Core/Startup/startup_stm32f405vgtx.s`：清零 bss 后增加 `_siccmram → _sccmram.._eccmram` 的拷贝循环
-2. **`application/source/dmr_codec/codec_interface.c` 的显式寄存器变量赋值被 GCC 12 当死代码删除**
-   - 原代码靠 `register int r0 asm("r0") ...; r0 = ...;` + 无操作数内联汇编给 `AMBE_DECODE / AMBE_ENCODE / AMBE_ENCODE_ECC` 传参，GCC 12.3 会把赋值删掉 → DMR 收发立即 HardFault（PA 卡在发射）
-   - 已把 r0/r1/r2 改成真正的中联汇编操作数（`register uint32_t r0v asm("r0") = ...;` + `"+r"(r0v)` 约束）
-3. 另外给 `application/include/functions/mdc1200.h` 补了 `#include <stdint.h>`（否则干净树单独编译报 `unknown type name 'uint8_t'`）
+### 3. DCS D036 支持
+- OpenGD77 原码表缺 `D036`（三位八进制 036 = 0x1E）。已补两处：
+  - `source/hardware/AT1846S.c::DCS_PACKED_DATA`（83→84 项，加入 code `0x1E`，Golay parity `0x0BE`）
+  - `source/functions/trx.c::TRX_DCSCodes`（83→84 项，加入 `0x036`，手台菜单 N/I 可选）
+- 和 Motorola P8668i 在 431.2000 MHz / 25 kHz / DCS 036 N 双向实测通过。
 
-## 构建（Linux / WSL，无 STM32CubeIDE）
+### 4. 其他修复
+- `.ccmram` 上电初始化（startup 补拷贝）；
+- `dmr_codec/codec_interface.c` GCC 12 显式寄存器赋值被优化掉导致 DMR HardFault 的修复；
+- `mdc1200.h` 补 `#include <stdint.h>`；
+- 中文语言表补齐 MDC 菜单词条。
 
-工具链：xpack `arm-none-eabi-gcc 12.3.1-1.2`（官方 ST 用 `gnu-tools-for-stm32 12.3.rel1`；xpack 12.3.1 可复现工作）
+已编译固件见 `firmware/README.md`（推荐 `OpenMDUV390_10W_PLUS_Chinese_R250326_MDC_GP338_Service_DCS036.bin`，md5 `be34596fdcc4c72087b9e8e3f4dd7175`）。
+
+## 修复版 CPS（`tools/cps/`）
+
+原版 OpenGD77 CPS E2026.05.26.01 有两个问题，修复版已解决：
+1. **CSV 导入中文被截断**：`DMR.CSVEML.Insertstring` 把每字符 `conv.u1` 取低字节；修复为 `Settings.smethod_23`（GB2312）编码写入。现在正常中文 UTF-8 CSV 可直接导入，保存 `.g77` 和再导出均为正常中文。
+2. **亚音下拉缺 D036**：重建 `Settings.TONES_LIST` 为 218 项，按顺序在 `D032N`/`D032I` 后插入 `D036N`/`D036I`。
+
+用法：用 `OpenGD77CPS_fixed.exe` 替换已安装 CPS 的 exe，或复制安装目录后替换；详见 `tools/cps/README.md`。
+CSV 约定：UTF-8 无 BOM、CRLF；信道/区域/联系人正常中文即可。详见 `docs/CSV导入与CPS修复.md`。
+
+## Windows 设置编辑器（`tools/win/`）
+
+`OGD77Settings.exe`：串口读取/写入手台 `nonVolatileSettings`（112 字节，flash `0x604B` 扇区 6）。
+- 修改 MDC 三项、时隙覆盖、声音/显示/DMR/扫描/省电等，以及高级位标志（枚举都做成中文下拉，dB/秒等按手台单位显示）；
+- 每次读取自动备份到 `Documents\OGD77设置备份\latest.bin`；支持「回滚上次」「一键恢复…」；
+- 写入走扇区读改写并回读校验，写完发送 `C 6 1` 不复位保存重启；
+- `tools/ogd77_settings.py` 提供命令行 `show/backup/restore/set`（依赖 `tools/ogd77_serial.ps1` 访问 Windows COM 口）。
+- 恢复只覆盖 112 字节设置区，不含码盘（信道/区域/联系人）。
+
+## 刷机
+
+1. 关机，按住 **SK1 + PTT** 开机进 DFU（LED 红绿交替）；
+2. `python tools/run_loader.py -f "firmware/OpenMDUV390_10W_PLUS_Chinese_R250326_MDC_GP338_Service_DCS036.bin" -m MD-UV380 -s "MD9600-CSV(2571V5)-V26.45.bin"`；
+3. 完成后拔电池重装、正常开机。详细见 `docs/刷机说明.md`。
+
+## 构建（Linux / WSL）
+
+工具链：xpack `arm-none-eabi-gcc 12.3.1-1.2`（或 ST gnu-tools-for-stm32 12.3.rel1）。
 
 ```bash
-cd OpenGD77_MDUV380_DM1701_20240908(250326)/MDUV380_firmware
-make -f Makefile.build -j$(nproc)          # 产出 build/MDUV380_FW_CHN_10W_PLUS.bin
+cd "OpenGD77_MDUV380_DM1701_20240908(250326)/MDUV380_firmware"
+make -f Makefile.build -j$(nproc)   # 产出 build/MDUV380_FW_CHN_10W_PLUS.bin
 ./tools/codec_cleaner.Linux -i build/MDUV380_FW_CHN_10W_PLUS.bin -o out.bin
 ```
 
-- `Makefile.build` 里 `TOOLCHAIN` 改成自己的工具链路径；需 `-Wl,--allow-multiple-definition`（xpack newlib 的 `_write_r` 与 SEGGER_RTT syscalls 冲突）
-- 后处理 `codec_cleaner`（把声码器区清成 0xFF，烧写时由 loader 用官方固件补）
-- 烧写（真 bootloader：关机 → 按住 SK1+PTT → 开电源，LED 红绿交替）：
-
-```bash
-python3 tools/run_loader.py -f out.bin -m MD-UV380 -s "MD9600-CSV(2571V5)-V26.45.bin"
-```
-
-（`-m` 的模型列表：MD-9600 / MD-UV380 / DM-1701 / MD-2017 / MD-380；MD-UV390 10W Plus 属 MD-UV380 平台，别写成 MD-380。）
-
-## 电脑端设置编辑器（不走 CPS）
-
-- `tools/ogd77_settings.py`：WSL 命令行版（通过 Windows PowerShell 访问 COM 口），`show` / `backup` / `restore` / `set`（支持 MDC 三项、时隙覆盖、声音/显示/DMR/扫描等字段，见脚本 `FIELDS`）。配套 `tools/ogd77_serial.ps1`。
-- `tools/win/OGD77Settings.exe`：Windows 图形界面版（C# WinForms，.NET Framework 4 自带，单文件 28 KB），源码 `tools/win/OGD77Settings.cs`，`build.ps1` 一键重编。
-  功能：选择串口 → 读取手台 / 写入手台（自动按扇区读改写并回读校验，写完发 `C 6 1` 复位）、备份/打开设置文件；编辑 MDC 信令/前导/预延迟、时隙覆盖、声音/显示/DMR/扫描/省电等设置以及高级位标志。
-  原理：`nonVolatileSettings` 位于 flash `0x604B`（`settingsStruct_t` 112 字节，扇区 6），CPS 的 `备份设置数据` 在中文版里未实现；固件 `usb_com.c` 支持 `R` 读 / `X` 扇区写 / `C 6 1` 不复位保存直接重启。
+`Makefile.build` 里 `TOOLCHAIN` 改成自己的路径；链接需 `-Wl,--allow-multiple-definition`；后处理 `codec_cleaner` 把声码器区清 0xFF，刷机时由 loader 用官方 donor 固件补齐（donor 不随仓库分发）。
+注意：改过头文件后 Makefile 不跟踪依赖，需 `rm -rf build` 全量重编，否则可能菜单错位/乱码。
 
 ## 许可 / 免责
 
-- 原 OpenGD77 源码遵循其非商业许可（见 `license.txt` 与 `license.txt` in firmware folder）：禁止商业用途。
-- 修改：大肥鱼（Hermes，AI 助手，主刀代码/调试/构建）；需求提出、对讲机实操与测试：BG7JZI（zyxinchina621）。仅供业余无线电非商业使用，刷机有风险，后果自负。
+- 原 OpenGD77 源码遵循其非商业许可（见 `OpenGD77_MDUV380_DM1701_20240908(250326)/license.txt`）：禁止商业用途。
+- `OpenGD77CPS_fixed.exe` 是在 OpenGD77CPS E2026.05.26.01 基础上做本地补丁，原 CPS 版权/许可归原作者；补丁源码在 `tools/cps/patch/`。
+- 修改：大肥鱼（Hermes，AI 助手，主刀代码/调试/构建）；需求提出、对讲机实操与测试：BG7JZI（zyxinchina621）。仅供业余无线电非商业使用；刷机/改频有风险，后果自负；请遵守当地无线电法规。
