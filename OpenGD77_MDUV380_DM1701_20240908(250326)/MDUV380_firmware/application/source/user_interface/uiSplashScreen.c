@@ -41,6 +41,7 @@ static void pincodeAudioAlert(void);
 
 const uint32_t SILENT_PROMPT_HOLD_DURATION_MILLISECONDS = 2000;
 static uint32_t initialEventTime;
+bool serviceModeRequested = false;
 
 #if ! defined(PLATFORM_GD77S)
 static bool pinHandled = false;
@@ -216,6 +217,11 @@ static void handleEvent(uiEvent_t *ev)
 static void exitSplashScreen(void)
 {
 	menuSystemSetCurrentMenu(nonVolatileSettings.initialMenuNumber);
+	if (serviceModeRequested)
+	{
+		serviceModeRequested = false;
+		menuSystemPushNewMenu(MENU_CALIBRATION);
+	}
 }
 
 #if ! defined(PLATFORM_GD77S)

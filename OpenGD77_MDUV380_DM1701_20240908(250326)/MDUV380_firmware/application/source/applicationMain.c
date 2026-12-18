@@ -58,6 +58,8 @@
 #include "SeggerRTT/RTT/SEGGER_RTT.h"
 #endif
 
+extern bool serviceModeRequested;
+
 #define VOLUME_UPDATE_TIMEOUT      5U
 
 // Couldn't declare into aprs.h, due to header cross-dependence.
@@ -423,7 +425,9 @@ void applicationMainTask(void)
 
 	buttonsCheckButtonsEvent(&buttons, &button_event, false);
 
-	wasRestoringDefaultsettings = settingsLoadSettings(((buttons & BUTTON_SK2) != 0));
+	serviceModeRequested = ((buttons & (BUTTON_SK1 | BUTTON_SK2)) == (BUTTON_SK1 | BUTTON_SK2));
+	// Holding SK1+SK2 at power-on enters service mode, so don't also trigger the SK2-only settings reset.
+	wasRestoringDefaultsettings = settingsLoadSettings(((buttons & BUTTON_SK2) != 0) && ((buttons & BUTTON_SK1) == 0));
 
 	displayInit(settingsIsOptionBitSet(BIT_INVERSE_VIDEO), true);
 	gpioInitDisplay();
