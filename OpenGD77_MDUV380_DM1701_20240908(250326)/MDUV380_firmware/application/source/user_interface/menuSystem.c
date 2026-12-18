@@ -683,7 +683,8 @@ static const menuItemNewData_t optionsMenuItems[] =
 	{  10, MENU_DISPLAY         },
 	{  11, MENU_SOUND           },
 	{  13, MENU_LANGUAGE        },
-	{ 206, MENU_CALIBRATION     },
+	// Calibration menu hidden: factory-only RF calibration data must not be exposed in normal Settings.
+	// { 206, MENU_CALIBRATION     },
 #if defined(HAS_COLOURS)
 	{ 218, MENU_THEME           },
 #endif
