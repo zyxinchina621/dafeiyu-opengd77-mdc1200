@@ -26,7 +26,8 @@ namespace OGD77Settings
         const int QUICKKEYS_LEN = 20;
 
         ComboBox portCombo;
-        Button btnRefresh, btnRead, btnWrite, btnBackup, btnOpen;
+        Button btnRefresh, btnRead, btnWrite, btnBackup, btnOpen, btnRestore, btnRollback;
+        string backupDir;
         ToolStripStatusLabel lblStatus;
         TabControl tabs;
         byte[] data;
@@ -51,6 +52,8 @@ namespace OGD77Settings
             StartPosition = FormStartPosition.CenterScreen;
             Font = new Font("Microsoft YaHei UI", 9F);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            backupDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "OGD77设置备份");
+            try { Directory.CreateDirectory(backupDir); } catch { }
             BuildUi();
             RefreshPorts();
             SetEditingEnabled(false);
@@ -95,6 +98,14 @@ namespace OGD77Settings
             btnOpen = MakeButton("打开备份…", 578, 9, 96, 28);
             btnOpen.Click += delegate { DoOpen(); };
             top.Controls.Add(btnOpen);
+
+            btnRestore = MakeButton("一键恢复…", 684, 9, 100, 28);
+            btnRestore.Click += delegate { DoRestore(false); };
+            top.Controls.Add(btnRestore);
+
+            btnRollback = MakeButton("回滚上次", 792, 9, 92, 28);
+            btnRollback.Click += delegate { DoRestore(true); };
+            top.Controls.Add(btnRollback);
 
             Controls.Add(top);
 
@@ -626,6 +637,80 @@ namespace OGD77Settings
             try { Xfer(port, new byte[] { 0x43, 0x06, 0x01 }, 1, 1500); } catch { }
         }
 
+        void SaveAutoBackup(byte[] d, string prefix)
+        {
+            try
+            {
+                Directory.CreateDirectory(backupDir);
+                string ts = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+                string f1 = Path.Combine(backupDir, prefix + "_" + ts + ".bin");
+                File.WriteAllBytes(f1, d);
+                File.WriteAllBytes(Path.Combine(backupDir, "latest.bin"), d);
+            }
+            catch { }
+        }
+
+        string DescribeSettings(byte[] d)
+        {
+            int ptt = d[66];
+            string[] pttNames = { "关", "前置", "后置", "前后置" };
+            string pttName = ptt >= 0 && ptt < 4 ? pttNames[ptt] : "?";
+            int low = d[67] & 0x0F;
+            int cyc = low >= 1 ? low - 1 : 0;
+            int pre = (d[67] >> 4) * 50;
+            int tso = BitConverter.ToUInt16(d, 62);
+            return "MDC 信令=" + pttName + "，前导=" + cyc + " 周期，预延迟=" + pre + " ms\n" +
+                   "时隙覆盖：信道=" + ((tso >> 4) & 3) + " VFO A=" + (tso & 3) + " VFO B=" + ((tso >> 2) & 3) + "\n" +
+                   "MDC ID=" + BitConverter.ToUInt16(d, 64);
+        }
+
+        void DoRestore(bool useLatest)
+        {
+            try
+            {
+                string file;
+                if (useLatest)
+                {
+                    file = Path.Combine(backupDir, "latest.bin");
+                    if (!File.Exists(file))
+                    {
+                        MessageBox.Show(this, "还没有自动备份（先点一次“读取手台”就会生成）：\n" + file, "回滚上次", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        return;
+                    }
+                }
+                else
+                {
+                    OpenFileDialog ofd = new OpenFileDialog();
+                    ofd.Filter = "设置备份 (*.bin)|*.bin|所有文件 (*.*)|*.*";
+                    ofd.InitialDirectory = backupDir;
+                    ofd.Title = "选择要恢复的设置备份";
+                    if (ofd.ShowDialog(this) != DialogResult.OK) return;
+                    file = ofd.FileName;
+                }
+                byte[] d = File.ReadAllBytes(file);
+                if (d.Length != SETTINGS_LEN) throw new Exception("备份文件长度不是 " + SETTINGS_LEN + " 字节");
+                if (BitConverter.ToUInt32(d, 0) != 0x477B) throw new Exception("备份文件 magic 不是 0x477B");
+                string msg = "将从备份恢复设置到手台并自动重启：\n" + file + "\n\n" + DescribeSettings(d) + "\n\n继续吗？";
+                if (MessageBox.Show(this, msg, "确认一键恢复", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                    return;
+                string port = GetPort();
+                UpdateStatus("正在从备份恢复（" + file + " → " + port + "）…");
+                Cursor = Cursors.WaitCursor;
+                WriteSettings(port, d);
+                data = d;
+                originalData = (byte[])d.Clone();
+                SetEditingEnabled(true);
+                ApplyToControls();
+                UpdateStatus("已从备份恢复并重启手台：" + Path.GetFileName(file));
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "恢复失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UpdateStatus("恢复失败：" + ex.Message);
+            }
+            finally { Cursor = Cursors.Default; }
+        }
+
         void ApplyToControls()
         {
             foreach (Action a in loaders) a();
@@ -659,9 +744,10 @@ namespace OGD77Settings
                 quickkeys = ReadQuickKeys(port);
                 data = d;
                 originalData = (byte[])d.Clone();
+                SaveAutoBackup(d, "read");
                 ApplyToControls();
                 SetEditingEnabled(true);
-                UpdateStatus("已读取设置（" + port + "），共 " + d.Length + " 字节。可修改后点“写入手台”。");
+                UpdateStatus("已读取设置（" + port + "），共 " + d.Length + " 字节；已自动备份。可修改后点“写入手台”，或点“回滚上次”。");
             }
             catch (Exception ex)
             {
@@ -703,6 +789,7 @@ namespace OGD77Settings
             if (originalData == null) return;
             SaveFileDialog sfd = new SaveFileDialog();
             sfd.Filter = "设置备份 (*.bin)|*.bin";
+            sfd.InitialDirectory = backupDir;
             sfd.FileName = "OGD77_settings_" + DateTime.Now.ToString("yyyyMMdd_HHmm") + ".bin";
             if (sfd.ShowDialog(this) == DialogResult.OK)
             {
@@ -715,6 +802,7 @@ namespace OGD77Settings
         {
             OpenFileDialog ofd = new OpenFileDialog();
             ofd.Filter = "设置备份 (*.bin)|*.bin|所有文件 (*.*)|*.*";
+            ofd.InitialDirectory = backupDir;
             if (ofd.ShowDialog(this) == DialogResult.OK)
             {
                 try
