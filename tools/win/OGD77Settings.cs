@@ -282,7 +282,19 @@ namespace OGD77Settings
             for (int v = 0; v <= 500; v += 50) cmbPretime.Items.Add(new ComboItem(v, v == 0 ? "0 ms（无）" : v + " ms"));
             Place(t, 1, 0, "MDC 预延迟（仅前置/前后置）", cmbPretime);
 
-            NumericUpDown mdcid = MakeU16Field(t, 1, 1, "MDC ID（十进制）", 64, 0, 65535);
+            TextBox mdcid = new TextBox();
+            mdcid.MaxLength = 4;
+            Place(t, 1, 1, "MDC ID（十六进制，与手台一致）", mdcid);
+            loaders.Add(delegate { mdcid.Text = BitConverter.ToUInt16(data, 64).ToString("X4"); });
+            savers.Add(delegate(byte[] d) {
+                string s = (mdcid.Text ?? "").Trim();
+                if (s.StartsWith("0x") || s.StartsWith("0X")) s = s.Substring(2);
+                ushort v;
+                if (!ushort.TryParse(s, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out v))
+                    throw new Exception("MDC ID 必须是 4 位十六进制，例如 1958");
+                byte[] b = BitConverter.GetBytes(v);
+                Buffer.BlockCopy(b, 0, d, 64, 2);
+            });
 
             lblCyclesHint = new Label();
             lblCyclesHint.Text = "0=无前导，1=原版 47ms，4=187ms，8=373ms";
@@ -663,7 +675,7 @@ namespace OGD77Settings
             int tso = BitConverter.ToUInt16(d, 62);
             return "MDC 信令=" + pttName + "，前导=" + cyc + " 周期，预延迟=" + pre + " ms\n" +
                    "时隙覆盖：信道=" + ((tso >> 4) & 3) + " VFO A=" + (tso & 3) + " VFO B=" + ((tso >> 2) & 3) + "\n" +
-                   "MDC ID=" + BitConverter.ToUInt16(d, 64);
+                   "MDC ID=" + BitConverter.ToUInt16(d, 64).ToString("X4") + " (hex)";
         }
 
         void DoRestore(bool useLatest)

@@ -208,7 +208,7 @@ def decode(data):
     out.append("  flags: " + (", ".join(flags) if flags else "(none)"))
     out.append(f"currentIndexInTRxGroupList={idx} currentZone={zone} userPower={power}")
     out.append(f"tsManualOverride=0x{tso:04X}  VFO_A={tso & 3} VFO_B={(tso >> 2) & 3} CHANNEL={(tso >> 4) & 3}  (0=无覆盖,1=TS1,2=TS2)")
-    out.append(f"MDC_ID={mdcd} (0x{mdcd:04X})  MDC_PTT_ID={data[66]} ({MDC_PTT.get(data[66], '?')})")
+    out.append(f"MDC_ID=0x{mdcd:04X} ({mdcd})  MDC_PTT_ID={data[66]} ({MDC_PTT.get(data[66], '?')})")
     pre = data[67]
     out.append(f"MDC_PREAMBLE=0x{pre:02X}  cycles={max(0, (pre & 0xF) - 1) if (pre & 0xF) else 0}  pretime={(pre >> 4) * 50} ms")
     for name in [
