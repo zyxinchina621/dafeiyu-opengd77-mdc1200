@@ -286,7 +286,8 @@ namespace OGD77Settings
 
             lblCyclesHint = new Label();
             lblCyclesHint.Text = "0=无前导，1=原版 47ms，4=187ms，8=373ms";
-            lblCyclesHint.AutoSize = true;
+            lblCyclesHint.AutoSize = false;
+            lblCyclesHint.TextAlign = ContentAlignment.MiddleLeft;
             Place(t, 2, 0, null, lblCyclesHint);
             t.SetColumnSpan(lblCyclesHint, 3);
 
@@ -336,7 +337,7 @@ namespace OGD77Settings
             t.Controls.Clear();
             t.RowCount = 2; t.ColumnCount = 6;
             t.ColumnStyles.Clear();
-            for (int i = 0; i < 3; i++) { t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120)); t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180)); }
+            for (int i = 0; i < 3; i++) { t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 108)); t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 168)); }
             t.RowStyles.Clear(); t.RowStyles.Add(new RowStyle(SizeType.Absolute, 30)); t.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
             for (int ch = 0; ch < 3; ch++)
             {
@@ -348,7 +349,9 @@ namespace OGD77Settings
             }
             Label hint = new Label();
             hint.Text = "以前误触 * 键会在这里留下覆盖值；改成“不覆盖”即可恢复跟信道码盘走。";
-            hint.AutoSize = true;
+            hint.AutoSize = false;
+            hint.Dock = DockStyle.Fill;
+            hint.TextAlign = ContentAlignment.MiddleLeft;
             t.Controls.Add(hint, 0, 1);
             t.SetColumnSpan(hint, 6);
 
