@@ -16,9 +16,13 @@
 
 （不是追加到末尾；用户要求按顺序。）
 
-## 使用
+## 便携版（推荐）
 
-- 便携版：把本 exe 放在已安装 CPS 的目录里，或把整个 CPS 目录复制出来，用本 exe 替换 `OpenGD77CPS.exe` 后运行；
+Release 附件 `OpenGD77CPS_fixed_portable.zip` 是完整便携版：解压到任意目录，双击 `OpenGD77CPS_fixed_portable\OpenGD77CPS.exe` 即可运行，**不需要先装原版 CPS**（Windows 10/11 自带 .NET Framework 4.8；首次运行 SmartScreen 选「更多信息」→「仍要运行」）。压缩包包含 `Language/`、DLL 和 `使用说明.txt`，不含任何个人码盘/频率表；解压后 CPS 的「新建/打开」会使用自己的空白模板。
+
+## 单文件替换
+
+- 已装原版 CPS 的机器：把本 exe 放到 CPS 安装目录，替换 `OpenGD77CPS.exe` 后运行；
 - 或用 `firmware/OpenMDUV390_..._Service_DCS036.bin` 配套的 CSV 正常导入（UTF-8、无 BOM、CRLF）；
 - DCS 需要手台也刷带 D036 的固件（见根目录 `firmware/README.md`）。
 

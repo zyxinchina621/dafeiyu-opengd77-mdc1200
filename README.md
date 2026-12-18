@@ -54,7 +54,7 @@
 1. **CSV 导入中文被截断**：`DMR.CSVEML.Insertstring` 把每字符 `conv.u1` 取低字节；修复为 `Settings.smethod_23`（GB2312）编码写入。现在正常中文 UTF-8 CSV 可直接导入，保存 `.g77` 和再导出均为正常中文。
 2. **亚音下拉缺 D036**：重建 `Settings.TONES_LIST` 为 218 项，按顺序在 `D032N`/`D032I` 后插入 `D036N`/`D036I`。
 
-用法：用 `OpenGD77CPS_fixed.exe` 替换已安装 CPS 的 exe，或复制安装目录后替换；详见 `tools/cps/README.md`。
+用法：优先下载 Release 附件 `OpenGD77CPS_fixed_portable.zip` **便携版**——解压后直接运行 `OpenGD77CPS.exe`，无需安装原版 CPS（需 Windows 自带 .NET Framework 4.8）；也可以把 `OpenGD77CPS_fixed.exe` 复制到已安装 CPS 的目录里替换原 exe。详见 `tools/cps/README.md`。
 CSV 约定：UTF-8 无 BOM、CRLF；信道/区域/联系人正常中文即可。详见 `docs/CSV导入与CPS修复.md`。
 
 ## Windows 设置编辑器（`tools/win/`）
